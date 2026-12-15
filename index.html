@@ -37,7 +37,22 @@
 html{background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh}
 body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 60% at 50% -10%,var(--accent-soft),transparent 70%);opacity:.9}
-body.lock{overflow:hidden}
+body.lock,body.locked{overflow:hidden}
+#lock{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;align-items:center;justify-content:center;padding:calc(var(--sat) + 20px) 20px calc(20px + var(--sab));background:linear-gradient(180deg,#1D1838,#2C2554 55%,#463A73);color:#F2EEFF;text-align:center;overflow:auto}
+body.locked #lock{display:flex}
+body.locked #app,body.locked #tabs,body.locked #sheet,body.locked #overlay,body.locked #toast{visibility:hidden}
+.lk-orb{width:72px;height:72px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#E6DFFF,#9E8FE0 55%,#6C5CC4);box-shadow:0 0 40px rgba(158,143,224,.55);margin-bottom:14px}
+#lock h2{font-size:30px;margin:0}
+#lkmsg{margin:6px 0 22px;opacity:.9;min-height:24px;max-width:280px}
+.lk-dots{display:flex;gap:16px;margin-bottom:32px;min-height:16px}
+.lk-dots i{width:15px;height:15px;border-radius:50%;border:2px solid #CFC6FF;transition:background .12s}
+.lk-dots i.on{background:#CFC6FF}
+.lk-dots.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.lk-pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px 22px}
+.lk-pad button{height:76px;border-radius:50%;background:rgba(255,255,255,.1);color:#F2EEFF;font-size:28px;font-family:var(--serif);touch-action:manipulation}
+.lk-pad button:active{background:rgba(255,255,255,.26)}
+.lk-pad button.del{background:transparent;font-size:15px;font-family:var(--sans);font-weight:600}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:-.01em}
@@ -138,7 +153,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:-.01em
 .sh-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .sh-h h3{font-size:22px}
 .x{width:38px;height:38px;border-radius:50%;background:var(--bg2);font-size:22px;line-height:1;display:grid;place-items:center}
-textarea,input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;resize:none}
+textarea,input[type=text],input[type=password]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;resize:none}
 textarea::placeholder,input::placeholder{color:var(--muted)}
 .sheet.full textarea{flex:1;min-height:200px;border:0;background:transparent;padding:6px 2px;font-size:18px;line-height:1.55}
 .prompt{background:var(--accent-soft);border-radius:16px;padding:12px 14px;font-family:var(--serif);font-size:17px;margin:8px 0}
@@ -187,7 +202,19 @@ input[type=file]{font-size:15px;max-width:100%}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="lock" role="dialog" aria-modal="true" aria-label="Enter PIN">
+  <div class="lk-orb"></div>
+  <h2>Haven</h2>
+  <p id="lkmsg" aria-live="polite">Enter your PIN</p>
+  <div class="lk-dots" id="lkdots" aria-hidden="true"></div>
+  <div class="lk-pad">
+    <button type="button" data-act="pin" data-k="1">1</button><button type="button" data-act="pin" data-k="2">2</button><button type="button" data-act="pin" data-k="3">3</button>
+    <button type="button" data-act="pin" data-k="4">4</button><button type="button" data-act="pin" data-k="5">5</button><button type="button" data-act="pin" data-k="6">6</button>
+    <button type="button" data-act="pin" data-k="7">7</button><button type="button" data-act="pin" data-k="8">8</button><button type="button" data-act="pin" data-k="9">9</button>
+    <span></span><button type="button" data-act="pin" data-k="0">0</button><button type="button" class="del" data-act="pin" data-k="del" aria-label="Delete last digit">Delete</button>
+  </div>
+</div>
 <div id="app">
   <header class="hd">
     <div><div class="date" id="hdate"></div><h1 id="htitle">Today</h1></div>
@@ -282,6 +309,12 @@ function settingsSheet(){
   <p class="sub">Everything lives on this device only: ${S.journal.length} journal entr${S.journal.length===1?'y':'ies'}, ${S.moods.length} check-ins, ${S.wins.length} wins, ${S.wall.length} wall items. Nothing is uploaded anywhere.</p>
   <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn soft" data-act="exportData">Save a backup</button><label class="btn ghost" style="cursor:pointer">Restore backup<input type="file" accept="application/json,.json" data-change="import" hidden></label></div>
   <p class="fine">Back up now and then, and before you clear browser data or change phones. The file is plain JSON that only you hold.</p>
+  <p class="lbl">PIN</p>
+  <p class="sub">Haven asks for your PIN every time it opens, and after you\u2019ve been away for 30 seconds.</p>
+  <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" id="np1" placeholder="New PIN (4 to 8 digits)" autocomplete="off" style="margin-top:10px">
+  <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" id="np2" placeholder="Repeat new PIN" autocomplete="off" style="margin-top:8px">
+  <div style="margin-top:10px"><button class="btn soft" data-act="savePin">Change PIN</button></div>
+  <p class="fine">Keep a backup. If you forget your PIN, the only way back in is clearing Haven\u2019s data in Safari, which erases your entries.</p>
   <p class="lbl">Erase</p>
   <button class="btn danger" data-act="wipe">Erase everything on this device</button>
   <p class="lbl">About</p>
@@ -351,6 +384,7 @@ const PLUS='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
 const aiBtn=(act,label,extra='')=>SAMPLE?`<button class="btn soft sm" data-act="${act}" ${extra}>✦ ${label}</button>`:'';
 
 function render(){
+  if(locked)return;
   const main=$('#main');if(!main)return;
   const y=window.scrollY;
   $('#hdate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
@@ -661,6 +695,72 @@ function finishBreath(done){
 function closeOverlay(){if(B)finishBreath(false);if(DICT&&chat.busy===false){}$('#overlay').innerHTML='';syncLock()}
 document.addEventListener('visibilitychange',()=>{if(B)B.last=0});
 
+/* ---------- PIN lock ---------- */
+/* A privacy curtain, not encryption: it stops someone who picks up your phone. The default PIN is stored only as a salted hash. */
+const PIN_DEFAULT={salt:'979c5383382976ec7888a9d67a167a3b',hash:'f50618de98a71ce74acc0e40c7b2944b5439dde873ce0af90a581c703ddd48fa80f33ecd3864ffb1bbbf8d38bdfe1b7efe7e742aa817586be19e2df09c678cae',iter:100000,len:4};
+const LOCK_GRACE_MS=30000;
+let locked=true,pinBuf='',hiddenAt=0,pinBusy=false;
+function getPin(){try{const p=JSON.parse(localStorage.getItem('haven.pin')||'null');if(p&&p.salt&&p.hash&&p.iter&&p.len>=4&&p.len<=8)return p}catch(_){ }return PIN_DEFAULT}
+const toHex=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');
+const fromHex=s=>new Uint8Array(s.match(/../g).map(x=>parseInt(x,16)));
+async function pinHash(pin,saltHex,iter){
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+  return toHex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-512',salt:fromHex(saltHex),iterations:iter},key,512));
+}
+const failGet=()=>{try{return JSON.parse(localStorage.getItem('haven.fail')||'{"n":0,"until":0}')}catch(_){return{n:0,until:0}}};
+const failSet=s=>{try{localStorage.setItem('haven.fail',JSON.stringify(s))}catch(_){ }};
+function lkMsg(t){const m=$('#lkmsg');if(m)m.textContent=t}
+function drawDots(){const d=$('#lkdots');if(d)d.innerHTML=Array.from({length:getPin().len},(_,i)=>'<i class="'+(i<pinBuf.length?'on':'')+'"></i>').join('')}
+function lockInit(){
+  drawDots();
+  document.addEventListener('keydown',e=>{if(!locked)return;if(/^\d$/.test(e.key))pinPress(e.key);else if(e.key==='Backspace')pinPress('del')});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){if(!locked){hiddenAt=Date.now();document.body.classList.add('locked')}}
+    else if(!locked){if(Date.now()-hiddenAt>=LOCK_GRACE_MS)lockNow();else document.body.classList.remove('locked')}
+  });
+}
+function lockNow(){locked=true;pinBuf='';document.body.classList.add('locked');lkMsg('Enter your PIN');drawDots()}
+function unlock(){locked=false;pinBuf='';document.body.classList.remove('locked');render()}
+function pinPress(k){
+  if(!locked||pinBusy)return;
+  const p=getPin();
+  if(k==='del')pinBuf=pinBuf.slice(0,-1);
+  else if(/^\d$/.test(k)&&pinBuf.length<p.len)pinBuf+=k;
+  drawDots();
+  if(pinBuf.length===p.len)checkPin();
+}
+async function checkPin(){
+  pinBusy=true;
+  const p=getPin(),st=failGet(),entered=pinBuf;
+  try{
+    if(st.until>Date.now()){lkMsg('Too many tries. Wait '+Math.ceil((st.until-Date.now())/1000)+'s.');pinBuf='';drawDots();return}
+    if(!(window.crypto&&crypto.subtle)){lkMsg('This page needs a secure (https) connection to check your PIN.');pinBuf='';drawDots();return}
+    const ok=(await pinHash(entered,p.salt,p.iter))===p.hash;
+    pinBuf='';
+    if(ok){failSet({n:0,until:0});unlock();return}
+    const n=(st.n||0)+1;let until=0;
+    if(n>=5)until=Date.now()+Math.min(30*Math.pow(2,n-5),600)*1000;
+    failSet({n,until});
+    lkMsg(until?'Too many tries. Wait '+Math.ceil((until-Date.now())/1000)+'s.':'Wrong PIN. Try again.');
+    const d=$('#lkdots');if(d){d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake')}
+    drawDots();
+  }catch(e){pinBuf='';drawDots();lkMsg('Couldn\u2019t check the PIN. Try again.')}
+  finally{pinBusy=false}
+}
+async function savePin(){
+  const a=$('#np1').value.trim(),b=$('#np2').value.trim();
+  if(!/^\d{4,8}$/.test(a)){toast('Use 4 to 8 digits');return}
+  if(a!==b){toast('The two PINs don\u2019t match');return}
+  if(!(window.crypto&&crypto.subtle)){toast('Needs a secure (https) connection');return}
+  try{
+    const salt=toHex(crypto.getRandomValues(new Uint8Array(16))),iter=100000;
+    const hash=await pinHash(a,salt,iter);
+    localStorage.setItem('haven.pin',JSON.stringify({salt,hash,iter,len:a.length}));
+    $('#np1').value='';$('#np2').value='';
+    toast('PIN changed');
+  }catch(e){toast('Couldn\u2019t save the new PIN')}
+}
+
 /* ---------- actions ---------- */
 const ACT={
  noop(){},
@@ -771,6 +871,8 @@ const ACT={
  async delWin(t){closeSheet();await del('wins',t.dataset.id);toast('Deleted')},
  /* settings */
  settings:settingsSheet,
+ pin(t){pinPress(t.dataset.k)},
+ savePin,
  exportData,
  dismissTip(){try{localStorage.setItem('haven.tip','1')}catch(_){ }render()},
  wipe(t){if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Tap again to erase everything';return}wipeData()},
@@ -798,7 +900,7 @@ document.addEventListener('change',async e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#overlay').firstChild)closeOverlay();else if($('#sheet').classList.contains('open'))closeSheet()}});
 
-initCaps();render();initStore();
+initCaps();lockInit();render();initStore();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>

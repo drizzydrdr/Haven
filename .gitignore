@@ -2,3 +2,8 @@
 fonts/
 *.bak
 .claude/
+
+# personal data: never commit (this repo is public)
+my-pack/
+*-pack.json
+haven-backup-*.json
