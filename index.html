@@ -342,7 +342,16 @@ async function importData(file){
   try{
     const data=JSON.parse(await file.text());
     if(!data||data.app!=='haven')throw new Error('not a Haven backup');
-    let n=0;
+    let n=0,gone=0;
+    if(data.remove&&typeof data.remove==='object'){
+      for(const c of COLS){
+        const ids=Array.isArray(data.remove[c])?data.remove[c].filter(x=>typeof x==='string'):[];
+        if(!ids.length)continue;
+        const drop=new Set(ids),had=S[c].length;
+        S[c]=S[c].filter(x=>!drop.has(x.id));gone+=had-S[c].length;
+        if(idb)await tx(c,'readwrite',s=>ids.forEach(id=>s.delete(id)));
+      }
+    }
     for(const c of COLS){
       const items=Array.isArray(data[c])?data[c].filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&typeof x.ts==='number'):[];
       if(!items.length)continue;
@@ -350,7 +359,7 @@ async function importData(file){
       sortCol(c);
       if(idb)await tx(c,'readwrite',s=>items.forEach(it=>s.put(it)));
     }
-    closeSheet();render();toast('Restored '+n+' item'+(n===1?'':'s'));
+    closeSheet();render();toast('Restored '+n+' item'+(n===1?'':'s')+(gone?', removed '+gone:''));
   }catch(e){toast('That file isn\u2019t a Haven backup')}
 }
 async function wipeData(){
