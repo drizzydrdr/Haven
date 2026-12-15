@@ -86,7 +86,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:-.01em
 .btn.danger{background:transparent;color:var(--danger);border:1.5px solid var(--danger)}
 .btn.sm{min-height:38px;padding:0 14px;font-size:14px;border-radius:12px}
 .btn[disabled]{opacity:.5;pointer-events:none}
-.kit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.kit{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
 .kit button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;background:var(--bg2);font-size:13px;font-weight:600;text-align:center}
 .kit svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .quote{font-family:var(--serif);font-size:20px;line-height:1.4}
@@ -194,6 +194,14 @@ input[type=file]{font-size:15px;max-width:100%}
 .chatin{display:flex;gap:8px;align-items:flex-end}
 .chatin textarea{min-height:48px;max-height:140px;padding:12px 14px}
 .fine{font-size:12px;color:var(--muted);margin:10px 0 0}
+[hidden]{display:none!important}
+.prog{height:6px;border-radius:3px;background:var(--bg2);margin:6px 0 14px}
+.prog i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .25s}
+input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0 2px}
+.pre{white-space:pre-wrap}
+#tw{display:flex;flex-direction:column;flex:1;min-height:0}
+#tw textarea{flex:none;min-height:120px;background:var(--card);border:1.5px solid var(--line);padding:14px;font-size:17px;line-height:1.5;border-radius:16px}
+#tw .foot{margin-top:auto;display:flex;gap:10px;padding-top:18px}
 .banner{background:var(--accent-soft);border-radius:14px;padding:10px 14px;font-size:14px;margin-bottom:14px}
 #toast{position:fixed;left:0;right:0;bottom:calc(100px + var(--sab));z-index:60;display:flex;justify-content:center;pointer-events:none}
 #toast span{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:500;opacity:0;transform:translateY(8px);transition:.25s;max-width:86vw;text-align:center}
@@ -253,10 +261,10 @@ const PATTERNS=[
  {id:'calm',name:'Even and easy',desc:'In 5 · out 5. A gentle, steady rhythm.',ph:[['Breathe in',5,1],['Breathe out',5,.42]]},
  {id:'sigh',name:'Physiological sigh',desc:'Two quick in-breaths, one long sigh out. Quick relief from tension.',ph:[['Breathe in',2,.8],['A little more',1,1],['Slow sigh out',6,.42]]}
 ];
-const COLS=['journal','moods','wins','wall','breaths'];
+const COLS=['journal','moods','wins','wall','breaths','thoughts'];
 
 /* ---------- state + storage (IndexedDB, on this device only) ---------- */
-const S={journal:[],moods:[],wins:[],wall:[],breaths:[]};
+const S={journal:[],moods:[],wins:[],wall:[],breaths:[],thoughts:[]};
 let loading=true,idb=null,memOnly=false;
 /* Optional AI adapter. Define window.HAVEN_AI = async (input,{onText}) => ({text}) before this script runs
    (input is a string, or an array of {role,content} ending on a user turn). Until then, AI buttons stay hidden. */
@@ -264,7 +272,7 @@ let SAMPLE=null;
 const DICT=null;
 const sortCol=c=>S[c].sort((a,b)=>b.ts-a.ts);
 function openIDB(){return new Promise((res,rej)=>{
-  const r=indexedDB.open('haven',1);
+  const r=indexedDB.open('haven',2);
   r.onupgradeneeded=()=>{COLS.forEach(c=>{if(!r.result.objectStoreNames.contains(c))r.result.createObjectStore(c,{keyPath:'id'})})};
   r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'));
 })}
@@ -306,7 +314,7 @@ function banners(){
 function settingsSheet(){
   sheet(`${head('Settings')}
   <p class="lbl" style="margin-top:8px">Your data</p>
-  <p class="sub">Everything lives on this device only: ${S.journal.length} journal entr${S.journal.length===1?'y':'ies'}, ${S.moods.length} check-ins, ${S.wins.length} wins, ${S.wall.length} wall items. Nothing is uploaded anywhere.</p>
+  <p class="sub">Everything lives on this device only: ${S.journal.length} journal entr${S.journal.length===1?'y':'ies'}, ${S.moods.length} check-ins, ${S.wins.length} wins, ${S.wall.length} wall items, ${S.thoughts.length} thought records. Nothing is uploaded anywhere.</p>
   <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn soft" data-act="exportData">Save a backup</button><label class="btn ghost" style="cursor:pointer">Restore backup<input type="file" accept="application/json,.json" data-change="import" hidden></label></div>
   <p class="fine">Back up now and then, and before you clear browser data or change phones. The file is plain JSON that only you hold.</p>
   <p class="lbl">PIN</p>
@@ -418,6 +426,7 @@ function vToday(){
       <button data-act="breathe"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg>Breathe</button>
       <button data-act="hard"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>My wins</button>
       ${SAMPLE?`<button data-act="chat"><svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Talk it through</button>`:`<button data-act="tab" data-t="journal"><svg viewBox="0 0 24 24">${ICONS.journal}</svg>Write it out</button>`}
+      <button data-act="thoughtNew"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>Question a thought</button>
     </div>
   </section>
   <section class="card">
@@ -440,13 +449,24 @@ function vToday(){
 }
 function catOf(k){return CATS.find(c=>c.k===k)||CATS[0]}
 
-function vJournal(){
+function vEntries(){
   const list=S.journal.map(j=>`<button class="card jc" data-act="journalOpen" data-id="${esc(j.id)}" style="margin-bottom:12px">
     <div class="meta"><span>${esc(fmtDate(j.ts))} · ${esc(fmtTime(j.ts))}</span>${j.mood?face(j.mood,18):''}${j.reflection?'<span class="tag">✦ reflected</span>':''}</div>
     <p>${esc(j.text)}</p></button>`).join('');
   return `<p class="sub" style="margin:0 0 14px">Private, just for you. ${S.journal.length?`${S.journal.length} entr${S.journal.length===1?'y':'ies'} so far.`:''}</p>
   ${list||'<div class="card"><h3>A blank page, no rules.</h3><p class="sub">Write a line or a thousand. Nothing here needs to be tidy.</p></div>'}
   <button class="fab" data-act="journalNew" aria-label="New entry">${PLUS}</button>`;
+}
+
+function vJournal(){
+  const seg=`<div class="tabs-s" style="margin:0 0 14px"><button class="${jmode==='entries'?'on':''}" data-act="jmode" data-v="entries">Entries</button><button class="${jmode==='thoughts'?'on':''}" data-act="jmode" data-v="thoughts">Thought records</button></div>`;
+  return seg+(jmode==='thoughts'?vThoughts():vEntries());
+}
+function vThoughts(){
+  const list=S.thoughts.map(t=>`<button class="card jc" data-act="thoughtOpen" data-id="${esc(t.id)}" style="margin-bottom:12px"><div class="meta"><span>${esc(fmtDate(t.ts))}</span><span class="tag">${esc(t.before)}% \u2192 ${esc(t.after)}%</span></div><p>${esc(t.thought)}</p></button>`).join('');
+  return `<p class="sub" style="margin:0 0 14px">Question a thought that\u2019s dragging you down, one step at a time.${S.thoughts.length?' '+S.thoughts.length+' so far.':''}</p>
+  ${list||'<div class="card"><h3>No records yet.</h3><p class="sub">When a harsh thought shows up, pull it apart here: what backs it up, what doesn\u2019t, and a fairer way to put it.</p></div>'}
+  <button class="fab" data-act="thoughtNew" aria-label="New thought record">${PLUS}</button>`;
 }
 
 function wallCard(w,mini){
@@ -761,6 +781,79 @@ async function savePin(){
   }catch(e){toast('Couldn\u2019t save the new PIN')}
 }
 
+/* ---------- thought records (Socratic questioning) ---------- */
+/* The method: name a thought, weigh the evidence, test it with a set of questions, then rewrite it more fairly. Questions are worded in our own words. */
+const TQ=[
+ {t:'Is this a fact, or is it how I feel right now?',h:'Feelings can be loud without being accurate. What would a camera have recorded?'},
+ {t:'Am I being harsher on myself than I need to be?',h:'Would I say this to a friend in the same spot?'},
+ {t:'Am I blowing this up beyond what is true?',h:'Watch for words like always, never, everyone, nothing.'},
+ {t:'How else could someone read this same situation?',h:'Picture two different people looking at it. What would they see?'},
+ {t:'Is this an old habit or an old experience talking?',h:'Is it true of today, or just familiar?'},
+ {t:'Whose voice is this? Is someone else\u2019s opinion steering me?',h:'A comment, a comparison, something absorbed long ago.'},
+ {t:'Is this likely, or only possible?',h:'Almost anything is possible. How likely is it, honestly?'}
+];
+let TW=null,jmode='entries';
+function thoughtNew(){
+  TW={step:0,d:{id:uid(),ts:Date.now(),situation:'',thought:'',before:70,forEv:'',againstEv:'',qa:['','','','','','',''],balanced:'',after:null}};
+  sheet('<div id="tw"></div>','full');twRender();
+}
+function twRead(){
+  if(!TW)return;
+  const d=TW.d,s=TW.step,v=id=>{const e=$('#'+id);return e?e.value:null};
+  if(s===0){d.thought=(v('tw_thought')||'').trim();d.situation=(v('tw_sit')||'').trim();d.before=+(v('tw_before')||0)}
+  else if(s===1){d.forEv=v('tw_for')||'';d.againstEv=v('tw_against')||''}
+  else if(s<=8){d.qa[s-2]=v('tw_a')||''}
+  else{d.balanced=(v('tw_bal')||'').trim();const a=v('tw_after');if(a!==null)d.after=+a}
+}
+function twRender(){
+  const s=TW.step,d=TW.d,head3=t=>`<h3 style="font-size:24px;margin:6px 0 4px">${t}</h3>`;
+  const remind=s>0?`<div class="prompt" style="font-size:15px;margin:0 0 12px"><small style="display:block;font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;opacity:.7">The thought</small>${esc(d.thought)}</div>`:'';
+  let body='';
+  if(s===0)body=head3('Which thought do you want to question?')+`<p class="sub">Write it the way it shows up in your head.</p>
+    <textarea id="tw_thought" rows="3" placeholder="For example: I\u2019ll never be good enough">${esc(d.thought)}</textarea>
+    <p class="lbl">What was going on? (optional)</p><input type="text" id="tw_sit" value="${esc(d.situation)}" placeholder="Where, who, what happened">
+    <p class="lbl">How much do I believe it right now? <b id="tw_bv">${d.before}%</b></p>
+    <input type="range" min="0" max="100" step="5" id="tw_before" data-rv="tw_bv" value="${d.before}">`;
+  else if(s===1){
+    const pool=[...S.wins.filter(w=>w.star),...S.wins.filter(w=>!w.star)].slice(0,8);
+    body=remind+head3('What backs this thought up, and what goes against it?')+`<p class="sub">Stick to what you could prove: facts and events, not feelings.</p>
+    <p class="lbl" style="margin-top:12px">Evidence for</p><textarea id="tw_for" rows="3">${esc(d.forEv)}</textarea>
+    <p class="lbl">Evidence against</p><textarea id="tw_against" rows="3">${esc(d.againstEv)}</textarea>
+    ${pool.length?`<button class="btn soft sm" data-act="twWins" style="margin-top:10px">Pull from my wins</button><div id="tw_wins" class="chips" hidden style="margin-top:10px">${pool.map(w=>`<button class="chip" data-act="twWin" data-id="${esc(w.id)}">${esc(w.text.length>70?w.text.slice(0,68)+'\u2026':w.text)}</button>`).join('')}</div>`:''}`;
+  }else if(s<=8){
+    const q=TQ[s-2];
+    body=remind+head3(esc(q.t))+`<p class="sub">${esc(q.h)}</p><textarea id="tw_a" rows="5" style="margin-top:12px" placeholder="Take your time. Skipping is fine.">${esc(d.qa[s-2])}</textarea>`;
+  }else{
+    const a=d.after==null?d.before:d.after;
+    body=remind+head3('Now say it more fairly.')+`<p class="sub">Use your answers to rewrite the thought so it\u2019s accurate and balanced. It doesn\u2019t have to be cheerful, just true.</p>
+    <textarea id="tw_bal" rows="4" style="margin-top:12px" placeholder="A fairer way to put it\u2026">${esc(d.balanced)}</textarea>
+    <p class="lbl">How much do I believe the original thought now? <b id="tw_av">${a}%</b> <span style="text-transform:none;letter-spacing:0;font-weight:400">(was ${d.before}%)</span></p>
+    <input type="range" min="0" max="100" step="5" id="tw_after" data-rv="tw_av" value="${a}">`;
+  }
+  $('#tw').innerHTML=`<div class="sh-h"><button class="btn ghost sm" data-act="twClose">Close</button><span class="sub">Step ${s+1} of 10</span></div><div class="prog"><i style="width:${(s+1)*10}%"></i></div>${body}
+  <div class="foot">${s>0?'<button class="btn ghost" data-act="twBack">Back</button>':''}<button class="btn" style="flex:1" data-act="twNext">${s===9?'Save':'Next'}</button></div>`;
+  const sh=document.querySelector('#sheet .sheet');if(sh)sh.scrollTop=0;
+}
+async function twFinish(){
+  const d=TW.d;if(d.after==null)d.after=d.before;
+  const rec=Object.assign({},d);TW=null;
+  await put('thoughts',rec);thoughtView(rec.id);toast('Saved. Nicely done.');
+}
+function thoughtView(id){
+  const e=S.thoughts.find(x=>x.id===id);if(!e)return;
+  const qa=TQ.map((q,i)=>e.qa&&e.qa[i]?`<p class="lbl" style="margin:14px 0 4px">${esc(q.t)}</p><div class="pre">${esc(e.qa[i])}</div>`:'').join('');
+  const ev=(e.forEv?`<p class="lbl" style="margin:14px 0 4px">Evidence for</p><div class="pre">${esc(e.forEv)}</div>`:'')+(e.againstEv?`<p class="lbl" style="margin:14px 0 4px">Evidence against</p><div class="pre">${esc(e.againstEv)}</div>`:'');
+  sheet(`${head(esc(fmtDate(e.ts)))}
+  <p class="lbl" style="margin-top:6px">The thought</p><div class="quote">\u201c${esc(e.thought)}\u201d</div>
+  ${e.situation?`<p class="sub" style="margin-top:6px">${esc(e.situation)}</p>`:''}
+  <p class="sub" style="margin-top:8px">Belief: <b>${esc(e.before)}%</b> \u2192 <b>${esc(e.after)}%</b></p>
+  <p class="lbl">A fairer version</p>
+  <div class="ai" style="margin-top:0;font-family:var(--serif);font-size:18px">${esc(e.balanced)}</div>
+  ${ev||qa?`<details style="margin-top:16px"><summary style="font-weight:600;cursor:pointer">Show my answers</summary>${ev}${qa}</details>`:''}
+  <div class="row" style="margin-top:18px;flex-wrap:wrap"><button class="btn soft" data-act="thoughtToWall" data-id="${esc(e.id)}">Pin it to my Wall</button><button class="btn danger" data-act="delThought" data-id="${esc(e.id)}">Delete</button></div>`);
+}
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.dataset&&t.dataset.rv){const o=$('#'+t.dataset.rv);if(o)o.textContent=t.value+'%'}});
+
 /* ---------- actions ---------- */
 const ACT={
  noop(){},
@@ -869,6 +962,34 @@ const ACT={
  },
  async winStar(t){const w=S.wins.find(x=>x.id===t.dataset.id);if(w){await put('wins',Object.assign({},w,{star:!w.star}));toast(w.star?'Pinned for hard days':'Unpinned')}},
  async delWin(t){closeSheet();await del('wins',t.dataset.id);toast('Deleted')},
+ /* thought records */
+ thoughtNew,
+ jmode(t){jmode=t.dataset.v;render()},
+ thoughtOpen(t){thoughtView(t.dataset.id)},
+ twNext(){
+   twRead();
+   if(TW.step===0&&!TW.d.thought){toast('Write the thought first');return}
+   if(TW.step<9){TW.step++;twRender();return}
+   if(!TW.d.balanced){toast('Write your fairer version first');return}
+   twFinish();
+ },
+ twBack(){twRead();if(TW&&TW.step>0){TW.step--;twRender()}},
+ twClose(t){
+   twRead();const d=TW.d;
+   if((d.thought||d.forEv||d.againstEv||d.balanced||d.qa.some(Boolean))&&t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Tap again to discard';return}
+   TW=null;closeSheet();
+ },
+ twWins(){const e=$('#tw_wins');if(e)e.hidden=!e.hidden},
+ twWin(t){const w=S.wins.find(x=>x.id===t.dataset.id),ta=$('#tw_against');if(!w||!ta)return;ta.value+=(ta.value&&!ta.value.endsWith('\n')?'\n':'')+'\u2022 '+w.text},
+ async delThought(t){
+   if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Tap again to delete';return}
+   closeSheet();await del('thoughts',t.dataset.id);toast('Deleted');
+ },
+ async thoughtToWall(t){
+   const e=S.thoughts.find(x=>x.id===t.dataset.id);if(!e)return;
+   await put('wall',{id:uid(),ts:Date.now(),kind:'note',text:e.balanced,author:'',color:1,img:''});
+   toast('Pinned to your Wall');
+ },
  /* settings */
  settings:settingsSheet,
  pin(t){pinPress(t.dataset.k)},
