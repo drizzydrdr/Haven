@@ -1,6 +1,6 @@
 /* Haven service worker: makes the app load offline.
    Bump VERSION whenever you change index.html or other app files so phones pick up the update. */
-const VERSION = 'haven-v6';
+const VERSION = 'haven-v7';
 const SHELL = [
   './',
   'index.html',

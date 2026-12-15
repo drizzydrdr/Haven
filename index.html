@@ -198,6 +198,7 @@ input[type=file]{font-size:15px;max-width:100%}
 .prog{height:6px;border-radius:3px;background:var(--bg2);margin:6px 0 14px}
 .prog i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .25s}
 input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0 2px}
+select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;margin-top:10px}
 .pre{white-space:pre-wrap}
 #tw{display:flex;flex-direction:column;flex:1;min-height:0}
 #tw textarea{flex:none;min-height:120px;background:var(--card);border:1.5px solid var(--line);padding:14px;font-size:17px;line-height:1.5;border-radius:16px}
@@ -299,7 +300,47 @@ async function initStore(){
   }catch(e){idb=null;memOnly=true}
   loading=false;render();
 }
-function initCaps(){if(typeof window.HAVEN_AI==='function')SAMPLE=window.HAVEN_AI}
+/* OpenAI adapter. The key is typed into Settings and kept only in this browser's localStorage. It is never put in
+   backups, never committed, and requests go straight from the phone to api.openai.com when you tap an AI button. */
+const AIK='haven.ai';
+function aiCfg(){try{const c=JSON.parse(localStorage.getItem(AIK)||'null');return c&&c.key&&c.model?c:null}catch(e){return null}}
+function aiSet(c){try{c?localStorage.setItem(AIK,JSON.stringify(c)):localStorage.removeItem(AIK)}catch(e){}initCaps()}
+function pickModels(data){
+  const ids=(Array.isArray(data)?data:[]).map(x=>x&&x.id).filter(x=>typeof x==='string');
+  const base=ids.filter(id=>/^(gpt|o\d)/.test(id)&&!/audio|realtime|transcribe|tts|image|search|embed|moderation|instruct|codex|vision|whisper|dall|computer|research/.test(id));
+  const clean=base.filter(id=>!/-\d{4}-\d{2}-\d{2}$/.test(id));
+  return (clean.length?clean:base).sort();
+}
+async function oaFetch(path,key,body){
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),60000);
+  try{
+    const r=await fetch('https://api.openai.com/v1/'+path,{method:body?'POST':'GET',headers:Object.assign({Authorization:'Bearer '+key},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,signal:ctl.signal});
+    let j=null;try{j=await r.json()}catch(e){}
+    if(!r.ok){
+      const m=(j&&j.error&&j.error.message)||'';
+      const code=r.status===401?'bad_key':r.status===429?(/quota|billing|credit/i.test(m)?'quota':'rate_limited'):(r.status===404||/not supported|unsupported|not a chat model|v1\/responses|v1\/chat/i.test(m))?'unsupported':'failed';
+      throw {code,status:r.status,msg:m};
+    }
+    return j;
+  }finally{clearTimeout(to)}
+}
+async function openaiAdapter(input,opts){
+  const c=aiCfg();if(!c)throw {code:'not_granted'};
+  const msgs=typeof input==='string'?[{role:'user',content:input}]:input;
+  let text='';
+  try{
+    const j=await oaFetch('responses',c.key,{model:c.model,input:msgs,store:false,max_output_tokens:2500});
+    text=j.output_text||(j.output||[]).flatMap(o=>Array.isArray(o.content)?o.content:[]).filter(p=>p&&p.type==='output_text').map(p=>p.text).join('');
+  }catch(e){
+    if(e&&e.code!=='unsupported')throw e;
+    const j=await oaFetch('chat/completions',c.key,{model:c.model,messages:msgs,max_completion_tokens:2500});
+    text=(j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+  }
+  if(!text.trim())throw {code:'empty'};
+  if(opts&&opts.onText)opts.onText({text});
+  return {text};
+}
+function initCaps(){SAMPLE=aiCfg()?openaiAdapter:(typeof window.HAVEN_AI==='function'?window.HAVEN_AI:null)}
 
 /* ---------- install tip, banners, settings, backup ---------- */
 const isStandalone=()=>window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
@@ -311,12 +352,26 @@ function banners(){
   if(isIOS&&!isStandalone()&&!dismissed)out+='<div class="banner" style="display:flex;gap:10px;align-items:flex-start"><span style="flex:1">Install Haven: tap <b>Share</b>, then <b>Add to Home Screen</b>. It opens full-screen and works offline.</span><button class="x" style="width:30px;height:30px;font-size:18px;flex:none" data-act="dismissTip" aria-label="Dismiss">\u00d7</button></div>';
   return out;
 }
+function aiSection(){
+  const c=aiCfg();
+  if(!c)return `<p class="lbl">AI reflection (optional)</p>
+  <p class="sub">Add an OpenAI API key to get gentle reflections on your writing. It stays off until you do. Nothing is ever sent in the background: only the text behind the button you tap goes to OpenAI.</p>
+  <input type="password" id="aikey" placeholder="OpenAI API key" autocomplete="off" autocapitalize="off" spellcheck="false" style="margin-top:10px">
+  <div style="margin-top:10px"><button class="btn soft" data-act="aiSave">Save key</button></div>
+  <p class="fine">The key is kept only on this phone: never in a backup, never on GitHub. The PIN doesn\u2019t encrypt it, so use a key made just for Haven and set a low monthly limit on it in your OpenAI project.</p>`;
+  return `<p class="lbl">AI reflection</p>
+  <p class="sub">On, with the key ending \u2026${esc(c.key.slice(-4))}. Only the text behind the button you tap is sent to OpenAI.</p>
+  <select id="aimodel" data-change="aimodel" aria-label="Model">${(c.models&&c.models.length?c.models:[c.model]).map(m=>`<option ${m===c.model?'selected':''}>${esc(m)}</option>`).join('')}</select>
+  <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn soft" data-act="aiTest">Test it</button><button class="btn ghost" data-act="aiRemove">Remove key</button></div>
+  <p class="fine" id="aistat">Smaller models cost less and are plenty for reflections. Use Test it after changing the model.</p>`;
+}
 function settingsSheet(){
   sheet(`${head('Settings')}
   <p class="lbl" style="margin-top:8px">Your data</p>
-  <p class="sub">Everything lives on this device only: ${S.journal.length} journal entr${S.journal.length===1?'y':'ies'}, ${S.moods.length} check-ins, ${S.wins.length} wins, ${S.wall.length} wall items, ${S.thoughts.length} thought records. Nothing is uploaded anywhere.</p>
+  <p class="sub">Everything lives on this device only: ${S.journal.length} journal entr${S.journal.length===1?'y':'ies'}, ${S.moods.length} check-ins, ${S.wins.length} wins, ${S.wall.length} wall items, ${S.thoughts.length} thought records. Nothing is uploaded unless you turn on AI and tap one of its buttons.</p>
   <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn soft" data-act="exportData">Save a backup</button><label class="btn ghost" style="cursor:pointer">Restore backup<input type="file" accept="application/json,.json" data-change="import" hidden></label></div>
   <p class="fine">Back up now and then, and before you clear browser data or change phones. The file is plain JSON that only you hold.</p>
+  ${aiSection()}
   <p class="lbl">PIN</p>
   <p class="sub">Haven asks for your PIN every time it opens, and after you\u2019ve been away for 30 seconds.</p>
   <input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" id="np1" placeholder="New PIN (4 to 8 digits)" autocomplete="off" style="margin-top:10px">
@@ -365,6 +420,7 @@ async function importData(file){
 async function wipeData(){
   for(const c of COLS){S[c]=[];if(idb){try{await tx(c,'readwrite',s=>s.clear())}catch(_){ }}}
   try{localStorage.removeItem('haven.draft')}catch(_){ }
+  aiSet(null);
   closeSheet();render();toast('Everything erased');
 }
 
@@ -462,7 +518,9 @@ function vEntries(){
   const list=S.journal.map(j=>`<button class="card jc" data-act="journalOpen" data-id="${esc(j.id)}" style="margin-bottom:12px">
     <div class="meta"><span>${esc(fmtDate(j.ts))} · ${esc(fmtTime(j.ts))}</span>${j.mood?face(j.mood,18):''}${j.reflection?'<span class="tag">✦ reflected</span>':''}</div>
     <p>${esc(j.text)}</p></button>`).join('');
-  return `<p class="sub" style="margin:0 0 14px">Private, just for you. ${S.journal.length?`${S.journal.length} entr${S.journal.length===1?'y':'ies'} so far.`:''}</p>
+  const wk=S.journal.filter(j=>j.ts>Date.now()-7*864e5);
+  const weekCard=SAMPLE&&wk.length>=2?`<div class="card" style="margin-bottom:14px"><h3>Read my week</h3><p class="sub">A short, kind look back at what you wrote and how you felt over the last 7 days.</p><div style="margin-top:12px">${aiBtn('weekly','Reflect on my week')}</div></div>`:'';
+  return weekCard+`<p class="sub" style="margin:0 0 14px">Private, just for you. ${S.journal.length?`${S.journal.length} entr${S.journal.length===1?'y':'ies'} so far.`:''}</p>
   ${list||'<div class="card"><h3>A blank page, no rules.</h3><p class="sub">Write a line or a thousand. Nothing here needs to be tidy.</p></div>'}
   <button class="fab" data-act="journalNew" aria-label="New entry">${PLUS}</button>`;
 }
@@ -509,7 +567,7 @@ function vMood(){
     <div class="stat"><b>${n}</b><span>check-ins logged</span></div>
   </div>
   ${top.length||sleepNote?`<div class="card"><h3>Patterns</h3>${top.length?`<p class="sub" style="margin:6px 0 8px">Most common this month</p><div class="chips">${top.map(t=>`<span class="chip on">${esc(t[0])} · ${t[1]}</span>`).join('')}</div>`:''}${sleepNote?`<p style="margin:12px 0 0">${esc(sleepNote)}</p>`:''}</div>`:''}
-  ${n>=3&&SAMPLE?`<div class="card"><h3>Read my month</h3><p class="sub">Claude looks over your check-ins and points out patterns, kindly.</p><div style="margin-top:12px">${aiBtn('insights','Find patterns')}</div></div>`:''}
+  ${n>=3&&SAMPLE?`<div class="card"><h3>Read my month</h3><p class="sub">The AI looks over your check-ins and points out patterns, kindly.</p><div style="margin-top:12px">${aiBtn('insights','Find patterns')}</div></div>`:''}
   <div class="card"><h3>Log</h3>${n?S.moods.slice(0,60).map(m=>`<button class="mrow" data-act="moodEdit" data-id="${esc(m.id)}">${face(m.mood,38)}<span class="tx"><b>${MOODS[m.mood-1].n}</b><span>${esc(fmtDate(m.ts))} · ${esc(fmtTime(m.ts))}${m.tags&&m.tags.length?' · '+esc(m.tags.join(', ')):''}${m.note?' — '+esc(m.note):''}</span></span></button>`).join(''):'<p class="empty-note">No check-ins yet. Log your first from Today.</p>'}</div>
   <button class="fab" data-act="moodNew" aria-label="Log mood">${PLUS}</button>`;
 }
@@ -610,8 +668,8 @@ function journalView(id){
   ${e.prompt?`<div class="prompt">${esc(e.prompt)}</div>`:''}
   <div style="white-space:pre-wrap;font-size:17px;line-height:1.6">${esc(e.text)}</div>
   <div id="refl">${e.reflection?`<div class="ai"><small>✦ Reflection</small>${esc(e.reflection)}</div>`:''}</div>
-  <div class="row" style="margin-top:18px;flex-wrap:wrap">${SAMPLE?`<button class="btn soft" data-act="reflect" data-id="${esc(e.id)}">✦ ${e.reflection?'Reflect again':'Reflect with Claude'}</button>`:''}<button class="btn ghost" data-act="journalEdit" data-id="${esc(e.id)}">Edit</button><button class="btn danger" data-act="delJournal" data-id="${esc(e.id)}">Delete</button></div>
-  ${SAMPLE?'<p class="fine">Reflecting sends this entry to Claude. Entries are never sent unless you tap it.</p>':''}`);
+  <div class="row" style="margin-top:18px;flex-wrap:wrap">${SAMPLE?`<button class="btn soft" data-act="reflect" data-id="${esc(e.id)}">✦ ${e.reflection?'Reflect again':'Reflect on this'}</button>`:''}<button class="btn ghost" data-act="journalEdit" data-id="${esc(e.id)}">Edit</button><button class="btn danger" data-act="delJournal" data-id="${esc(e.id)}">Delete</button></div>
+  ${SAMPLE?'<p class="fine">Reflecting sends this one entry to OpenAI. Entries are never sent unless you tap it.</p>':''}`);
 }
 
 function wallSheet(){
@@ -642,7 +700,16 @@ function winSheet(id){
 
 /* ---------- AI ---------- */
 const SYS='You are the gentle companion inside "Haven", one person’s private wellness app. You are warm, calm and plain-spoken, like a wise friend. You are not a therapist and never diagnose or give medical advice. Never use bullet points, headings or clinical jargon. Don’t flatter, don’t lecture, and don’t be saccharine. If the person mentions wanting to die, harming themselves or someone else, or being in danger, respond with care, tell them plainly to contact local emergency services or a crisis line or someone they trust right now, and keep it short.';
-function aiErr(e){const c=e&&e.code;if(c==='not_granted')return 'Claude isn’t switched on for this page yet. Tap again and allow it.';if(c==='rate_limited')return 'Claude needs a short breather. Try again in a minute.';return 'Couldn’t reach Claude just now. Your writing is safe.'}
+function aiErr(e){
+  const c=e&&e.code;
+  if(c==='not_granted')return 'AI isn’t switched on. Add your OpenAI key in Settings.';
+  if(c==='bad_key')return 'OpenAI didn’t accept the key. Check it in Settings.';
+  if(c==='quota')return 'OpenAI says this key is out of credit or over its limit.';
+  if(c==='rate_limited')return 'OpenAI needs a short breather. Try again in a minute.';
+  if(c==='unsupported')return 'That model isn’t available to this key. Pick another in Settings.';
+  if(c==='empty')return 'The AI sent back nothing. Try again, or pick another model in Settings.';
+  return 'Couldn’t reach the AI just now. Your writing is safe.';
+}
 async function ai(prompt,onText){
   if(!SAMPLE)throw {code:'not_granted'};
   const r=await SAMPLE(SYS+'\n\n'+prompt,{cache:false,onText:o=>onText&&onText(o.text)});
@@ -658,7 +725,7 @@ function openChat(starter){
   <div class="chatlog" id="clog"><div class="bub ai">I’m here. What’s going on, or what do you need right now?</div></div>
   <div class="chips" id="cstart" style="margin-bottom:10px">${['I’m having a hard day','Remind me what I’ve done','Help me untangle something','I can’t switch off'].map(t=>`<button class="chip" data-act="starter" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
   <div class="chatin"><textarea id="cin" rows="1" placeholder="Type here…"></textarea><button class="btn" data-act="sendChat" id="csend">Send</button></div>
-  <label class="fine" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cctx" ${chat.ctx?'checked':''} data-change="cctx"> Let Claude see my recent moods and wins</label>
+  <label class="fine" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cctx" ${chat.ctx?'checked':''} data-change="cctx"> Let the AI see my recent moods and wins</label>
   <p class="fine">Haven isn’t therapy or emergency help. If you’re in danger or thinking of hurting yourself, contact local emergency services or a crisis line now.</p></div>`;
   syncLock();
   const cin=$('#cin');cin.addEventListener('input',()=>{cin.style.height='auto';cin.style.height=Math.min(cin.scrollHeight,140)+'px'});
@@ -931,6 +998,17 @@ const ACT={
    }catch(err){out.innerHTML='';toast(aiErr(err))}
    t.disabled=false;
  },
+ async weekly(t){
+   t.disabled=true;
+   sheet(`${head('Your week, read gently')}<div class="ai" style="margin-top:6px"><small>\u2726 Reflection</small><span id="wtx">Reading your week\u2026</span></div><p class="fine">This sent your entries from the last 7 days to OpenAI. Observations, not advice from a professional. If things feel heavy for more than a couple of weeks, consider talking to someone you trust or a professional.</p>`);
+   const ents=S.journal.filter(j=>j.ts>Date.now()-7*864e5).slice(0,10).reverse().map(j=>`[${fmtDate(j.ts)}] ${j.text.slice(0,700)}`).join('\n\n');
+   const mrows=S.moods.filter(x=>x.ts>Date.now()-7*864e5).slice(0,30).map(x=>`${fmtDate(x.ts)}: ${MOODS[x.mood-1].n}${x.energy?', energy '+x.energy:''}${x.sleep?', sleep '+x.sleep:''}`).join('\n');
+   try{
+     const txt=await ai('Journal entries from the last 7 days (oldest first):\n"""\n'+ents+'\n"""\n'+(mrows?'\nMood check-ins from the same week:\n'+mrows+'\n':'')+'\nIn under 170 words, reflect the week back: the main threads you notice, anything that seems to be getting lighter or heavier, and one thing they did well that they may have skipped past. End with one small, kind thing to try next week. Speak directly to them as "you". No lists.',x=>{const e=$('#wtx');if(e)e.textContent=x});
+     const e=$('#wtx');if(e)e.textContent=txt;
+   }catch(err){const e=$('#wtx');if(e)e.textContent=aiErr(err)}
+   t.disabled=false;
+ },
  async insights(t){
    t.disabled=true;
    sheet(`${head('Your month, read gently')}<div class="ai" style="margin-top:6px"><small>✦ Patterns</small><span id="itx">Looking over your check-ins…</span></div><p class="fine">Observations, not diagnoses. If something feels heavy for more than a couple of weeks, consider talking to someone you trust or a professional.</p>`);
@@ -999,6 +1077,35 @@ const ACT={
    await put('wall',{id:uid(),ts:Date.now(),kind:'note',text:e.balanced,author:'',color:1,img:''});
    toast('Pinned to your Wall');
  },
+ /* AI setup */
+ async aiSave(t){
+   const k=(($('#aikey')||{}).value||'').trim();
+   if(!/^sk-[\w-]{16,}$/.test(k)){toast('That doesn\u2019t look like an OpenAI key');return}
+   t.disabled=true;t.textContent='Checking\u2026';
+   try{
+     const j=await oaFetch('models',k);
+     const ids=pickModels(j&&j.data);
+     if(!ids.length)throw {code:'failed'};
+     const model=ids.filter(m=>/mini/.test(m)).pop()||ids.filter(m=>/nano/.test(m)).pop()||ids[ids.length-1];
+     aiSet({key:k,model,models:ids});
+     settingsSheet();render();toast('Key saved. Tap Test it.');
+   }catch(e){
+     t.disabled=false;t.textContent='Save key';
+     toast(e&&e.code==='bad_key'?'OpenAI didn\u2019t accept that key':'Couldn\u2019t check the key. Are you online?');
+   }
+ },
+ async aiTest(t){
+   const st=$('#aistat');t.disabled=true;if(st)st.textContent='Testing\u2026';
+   try{
+     const r=await openaiAdapter('Reply with the single word: ready');
+     if(st)st.textContent='Working. The model answered: '+r.text.trim().slice(0,40);
+   }catch(e){if(st)st.textContent=aiErr(e)+(e&&e.msg?' ('+String(e.msg).slice(0,140)+')':'')}
+   t.disabled=false;
+ },
+ aiRemove(t){
+   if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Tap again to remove';return}
+   aiSet(null);settingsSheet();render();toast('Key removed');
+ },
  /* settings */
  settings:settingsSheet,
  pin(t){pinPress(t.dataset.k)},
@@ -1016,6 +1123,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.dataset.change==='cctx'){chat.ctx=t.checked;return}
+  if(t.dataset.change==='aimodel'){const c=aiCfg();if(c){c.model=t.value;aiSet(c);const st=$('#aistat');if(st)st.textContent='Model changed. Use Test it to check it works.'}return}
   if(t.dataset.change==='import'&&t.files&&t.files[0]){await importData(t.files[0]);t.value='';return}
   if(t.dataset.change==='wfile'&&t.files&&t.files[0]){
     try{
