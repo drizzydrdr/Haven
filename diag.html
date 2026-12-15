@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haven check</title>
+<style>
+body{font:16px/1.5 -apple-system,system-ui,sans-serif;margin:0;padding:20px;background:#fff;color:#111}
+h1{font-size:22px;margin:0 0 6px}
+pre{white-space:pre-wrap;word-break:break-word;background:#f3f3f3;padding:12px;border-radius:10px;font-size:13px}
+button{font:inherit;padding:12px 16px;margin:6px 6px 6px 0;border-radius:10px;border:1px solid #888;background:#eee;color:#111}
+</style>
+</head>
+<body>
+<h1>Haven check</h1>
+<p>If you can read this, your phone can reach your PC.</p>
+<pre id="out">Running checks...</pre>
+<button id="reset">Reset saved copy (keeps your entries)</button>
+<button id="open">Open Haven</button>
+<script>
+var out = document.getElementById('out');
+var lines = [];
+function log(s) { lines.push(s); out.textContent = lines.join('\n'); }
+function withTimeout(p, ms, label) {
+  return new Promise(function (res, rej) {
+    var t = setTimeout(function () { rej(new Error(label + ' timed out after ' + ms / 1000 + 's')); }, ms);
+    p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+  });
+}
+
+async function run() {
+  log('Page: ' + location.href);
+  log('Browser: ' + navigator.userAgent);
+  log('Online: ' + navigator.onLine + ' | Installed app mode: ' + (navigator.standalone === true));
+  log('Screen: ' + screen.width + 'x' + screen.height + ' @' + devicePixelRatio + 'x');
+  log('');
+
+  try { localStorage.setItem('haven.check', '1'); localStorage.removeItem('haven.check'); log('localStorage: OK'); }
+  catch (e) { log('localStorage: FAILED ' + e.message); }
+
+  try {
+    await withTimeout(new Promise(function (res, rej) {
+      var r = indexedDB.open('haven-check', 1);
+      r.onsuccess = function () { r.result.close(); res(); };
+      r.onerror = function () { rej(r.error); };
+    }), 5000, 'IndexedDB');
+    log('IndexedDB: OK');
+  } catch (e) { log('IndexedDB: FAILED ' + e.message); }
+
+  try {
+    if (!('serviceWorker' in navigator)) { log('Service worker: not supported here'); }
+    else {
+      var regs = await navigator.serviceWorker.getRegistrations();
+      log('Service workers registered: ' + regs.length);
+      var keys = await caches.keys();
+      log('Cached copies: ' + (keys.length ? keys.join(', ') : 'none'));
+    }
+  } catch (e) { log('Service worker check: FAILED ' + e.message); }
+
+  log('');
+  try {
+    var r = await withTimeout(fetch('index.html', { cache: 'no-store' }), 10000, 'Fetching index.html');
+    var html = await r.text();
+    log('index.html: HTTP ' + r.status + ', ' + html.length + ' characters');
+    log('Mentions Google fonts: ' + (html.indexOf('googleapis') > -1 ? 'YES (old copy)' : 'no (new copy)'));
+    var re = /<script>([\s\S]*?)<\/script>/g, m, n = 0;
+    while ((m = re.exec(html))) {
+      n++;
+      try { new Function(m[1]); log('Script ' + n + ' parses in this browser: OK'); }
+      catch (e) { log('Script ' + n + ' FAILED to parse: ' + e.name + ': ' + e.message); }
+    }
+  } catch (e) { log('index.html: FAILED ' + e.message); }
+
+  log('');
+  log('Done. Send me a screenshot or copy of these lines.');
+}
+run().catch(function (e) { log('Check crashed: ' + e.message); });
+
+document.getElementById('reset').onclick = async function () {
+  try {
+    var regs = await navigator.serviceWorker.getRegistrations();
+    for (var i = 0; i < regs.length; i++) { await regs[i].unregister(); }
+    var keys = await caches.keys();
+    for (var j = 0; j < keys.length; j++) { await caches.delete(keys[j]); }
+    log('Reset done: removed ' + regs.length + ' service worker(s) and ' + keys.length + ' cached copy(ies). Your entries were not touched. Now tap Open Haven.');
+  } catch (e) { log('Reset failed: ' + e.message); }
+};
+document.getElementById('open').onclick = function () { location.href = './'; };
+</script>
+</body>
+</html>

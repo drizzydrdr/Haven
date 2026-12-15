@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Haven</title>
+<script>window.addEventListener('error',function(e){var m=document.getElementById('main');if(m&&!m.firstChild){m.innerHTML='<pre style="white-space:pre-wrap;padding:20px;font:13px/1.4 monospace">Something went wrong:\n'+String(e.message).replace(/</g,'&lt;')+' (line '+(e.lineno||'?')+')</pre>'}});</script>
+<meta name="theme-color" content="#F5F0E8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15131C" media="(prefers-color-scheme: dark)">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Haven: a private wellness hub with a journal, mood log, breathing exercises, a mood-board wall and a board of wins. Your data stays on your device.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Haven">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{
+  --bg:#F5F0E8; --bg2:#ECE5D9; --card:#FFFDF9; --ink:#2B2833; --muted:#6A6475; --line:rgba(43,40,51,.10);
+  --accent:#6E5FB5; --accent-ink:#FFFFFF; --accent-soft:#E7E2F5; --danger:#B4485A;
+  --m1:#8C7CC6; --m2:#7AA3CC; --m3:#9FC59A; --m4:#EDC272; --m5:#F0997A;
+  --w0:#E9E3F7; --w1:#DDEBE3; --w2:#F8E3D6; --w3:#DCE7F2; --w4:#F6EBC9; --w5:#F3DCE2;
+  --shadow:0 1px 2px rgba(43,40,51,.06),0 10px 28px rgba(43,40,51,.07);
+  --serif:ui-serif,'New York',Georgia,'Times New Roman',serif; --sans:-apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI',system-ui,sans-serif;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#15131C; --bg2:#1D1A27; --card:#221F2D; --ink:#EEEAF5; --muted:#A8A2B6; --line:rgba(238,234,245,.12);
+  --accent:#B6A9F0; --accent-ink:#1B1726; --accent-soft:#34304D; --danger:#E58A9A;
+  --m1:#9B8BD6; --m2:#86AFD8; --m3:#A9D0A4; --m4:#F0CB82; --m5:#F4A88B;
+  --w0:#3A3555; --w1:#2C4238; --w2:#4A3429; --w3:#2A3D52; --w4:#4A4326; --w5:#4A2F3A;
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 10px 28px rgba(0,0,0,.28);
+}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 60% at 50% -10%,var(--accent-soft),transparent 70%);opacity:.9}
+body.lock{overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--serif);font-weight:500;margin:0;letter-spacing:-.01em}
+#app{position:relative;max-width:560px;margin:0 auto;padding:0 18px calc(96px + var(--sab))}
+.hd{position:sticky;top:0;z-index:5;display:flex;align-items:flex-end;justify-content:space-between;padding:calc(var(--sat) + 14px) 0 12px;margin:0 -18px 6px;padding-left:18px;padding-right:18px;background:linear-gradient(var(--bg) 70%,transparent)}
+.hd .date{font-size:13px;color:var(--muted);letter-spacing:.02em}
+.hd h1{font-size:30px;line-height:1.1}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:99px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:14px;box-shadow:var(--shadow)}
+.pill svg{width:16px;height:16px}
+.acts{display:flex;gap:10px;align-items:center}
+.gear{width:40px;height:40px;border-radius:50%;background:var(--card);display:grid;place-items:center;box-shadow:var(--shadow)}
+.gear svg{width:20px;height:20px;stroke:var(--ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card{background:var(--card);border-radius:22px;padding:18px;margin:0 0 14px;box-shadow:var(--shadow)}
+.card h3{font-size:19px;margin-bottom:4px}
+.sub{color:var(--muted);font-size:14px;margin:0}
+.greet{font-family:var(--serif);font-size:28px;line-height:1.2;margin:6px 0 16px}
+.lbl{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin:18px 0 8px}
+.orbs{display:flex;justify-content:space-between;gap:4px;margin-top:12px}
+.orb{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 2px;border-radius:18px;flex:1;font-size:12px;color:var(--muted);transition:transform .15s}
+.orb svg{display:block;border-radius:50%}
+.orb.on{color:var(--ink);font-weight:600}
+.orb.on svg{box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--accent)}
+.orb:active{transform:scale(.94)}
+.strip{display:flex;justify-content:space-between;margin-top:14px}
+.sd{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+.sd .empty{width:30px;height:30px;border-radius:50%;border:1.5px dashed var(--line)}
+.row{display:flex;gap:10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-weight:600;font-size:15px}
+.btn.soft{background:var(--accent-soft);color:var(--ink)}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.danger{background:transparent;color:var(--danger);border:1.5px solid var(--danger)}
+.btn.sm{min-height:38px;padding:0 14px;font-size:14px;border-radius:12px}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.kit{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.kit button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;background:var(--bg2);font-size:13px;font-weight:600;text-align:center}
+.kit svg{width:22px;height:22px;stroke:var(--accent);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.quote{font-family:var(--serif);font-size:20px;line-height:1.4}
+.by{font-size:13px;color:var(--muted);margin-top:8px}
+.winline{display:flex;gap:12px;align-items:flex-start}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:8px}
+.empty-note{color:var(--muted);font-size:14px;padding:6px 0}
+.fab{position:fixed;right:max(18px,calc(50% - 262px));bottom:calc(84px + var(--sab));z-index:6;width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.fab svg{width:24px;height:24px;stroke:currentColor;stroke-width:2.2;fill:none;stroke-linecap:round}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;justify-content:center;padding:8px 10px calc(8px + var(--sab));background:linear-gradient(transparent,var(--bg) 35%)}
+#tabs .in{display:flex;width:100%;max-width:520px;background:var(--card);border-radius:24px;padding:6px;box-shadow:var(--shadow);border:1px solid var(--line)}
+#tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border-radius:18px;font-size:11px;font-weight:600;color:var(--muted)}
+#tabs svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tabs button.on{background:var(--accent-soft);color:var(--ink)}
+#tabs button.on svg{stroke:var(--accent)}
+.jc{display:block;width:100%;text-align:left}
+.jc .meta{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:6px}
+.jc p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.tag{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--accent-soft);font-size:12px;font-weight:600}
+.wall{columns:2;column-gap:12px}
+.wc{break-inside:avoid;margin-bottom:12px;border-radius:20px;overflow:hidden;display:block;width:100%;text-align:left;box-shadow:var(--shadow)}
+.wc .pad{padding:16px}
+.wc.quote .t{font-family:var(--serif);font-size:18px;line-height:1.35}
+.wc.note .t{font-weight:600;font-size:17px;line-height:1.35}
+.wc img{display:block;width:100%;height:auto}
+.wc .cap{padding:10px 14px 12px;font-size:13px;background:var(--card)}
+.wc .by{margin-top:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border-radius:18px;padding:14px;box-shadow:var(--shadow)}
+.stat b{font-family:var(--serif);font-size:28px;font-weight:500;display:block;line-height:1.1}
+.stat span{font-size:13px;color:var(--muted)}
+.badges{display:flex;gap:10px;overflow-x:auto;margin:0 -18px 14px;padding:4px 18px 10px;scroll-snap-type:x proximity}
+.badge{flex:none;width:92px;text-align:center;font-size:12px;font-weight:600;scroll-snap-align:start}
+.badge i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 6px;border-radius:50%;font-style:normal;font-size:22px;background:var(--bg2);color:var(--muted);border:1.5px dashed var(--line)}
+.badge.ok i{background:var(--m4);color:#2B2833;border:0;box-shadow:var(--shadow)}
+.badge small{display:block;font-weight:400;color:var(--muted)}
+.win{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left}
+.win .bar{flex:none;width:5px;align-self:stretch;border-radius:3px}
+.win .star{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;margin:-6px -8px 0 0}
+.win .star svg{width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:1.8;stroke-linejoin:round}
+.win .star.on svg{fill:var(--m4);stroke:var(--m4)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 14px;border-radius:99px;background:var(--bg2);font-size:14px;font-weight:500;border:1.5px solid transparent}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:10px 0;border-radius:12px;background:var(--bg2);font-weight:600;border:1.5px solid transparent}
+.seg button.on{background:var(--accent-soft);border-color:var(--accent)}
+.hint{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
+.mrow{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--line)}
+.mrow:first-child{border-top:0}
+.mrow .tx{flex:1;min-width:0}
+.mrow .tx b{display:block;font-weight:600}
+.mrow .tx span{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chart{width:100%;height:auto;display:block}
+.chart text{font:11px var(--sans);fill:var(--muted)}
+/* sheets */
+#sheet,#overlay{position:fixed;inset:0;z-index:40;pointer-events:none}
+#sheet.open{pointer-events:auto}
+.scrim{position:absolute;inset:0;background:rgba(15,12,22,.45);opacity:0;transition:opacity .25s}
+#sheet.open .scrim{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:92vh;max-height:92dvh;overflow:auto;background:var(--bg);border-radius:26px 26px 0 0;padding:18px 18px calc(22px + var(--sab));transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);-webkit-overflow-scrolling:touch}
+#sheet.open .sheet{transform:none}
+.sheet.full{top:0;max-height:none;border-radius:0;padding-top:calc(var(--sat) + 14px);display:flex;flex-direction:column}
+.sh-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.sh-h h3{font-size:22px}
+.x{width:38px;height:38px;border-radius:50%;background:var(--bg2);font-size:22px;line-height:1;display:grid;place-items:center}
+textarea,input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;resize:none}
+textarea::placeholder,input::placeholder{color:var(--muted)}
+.sheet.full textarea{flex:1;min-height:200px;border:0;background:transparent;padding:6px 2px;font-size:18px;line-height:1.55}
+.prompt{background:var(--accent-soft);border-radius:16px;padding:12px 14px;font-family:var(--serif);font-size:17px;margin:8px 0}
+.ai{background:var(--card);border-radius:18px;padding:14px 16px;margin-top:14px;border-left:4px solid var(--accent);white-space:pre-wrap}
+.ai small{display:block;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+.tabs-s{display:flex;gap:6px;background:var(--bg2);padding:4px;border-radius:14px;margin:10px 0}
+.tabs-s button{flex:1;padding:9px 0;border-radius:11px;font-weight:600;font-size:14px;color:var(--muted)}
+.tabs-s button.on{background:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.sw{display:flex;gap:10px;margin:10px 0}
+.sw button{width:34px;height:34px;border-radius:50%;border:2px solid transparent}
+.sw button.on{border-color:var(--ink)}
+input[type=file]{font-size:15px;max-width:100%}
+.imgprev{width:100%;border-radius:16px;margin-top:10px;display:block}
+.toolbar{display:flex;gap:8px;align-items:center;margin:8px 0}
+.mic.live{background:var(--danger);color:#fff}
+/* overlay */
+#overlay>div{position:absolute;inset:0;pointer-events:auto;display:flex;flex-direction:column;background:var(--bg);padding:calc(var(--sat) + 14px) 18px calc(18px + var(--sab));overflow:auto}
+#overlay>div.breath{background:linear-gradient(180deg,#1D1838,#2C2554 55%,#463A73);color:#F2EEFF}
+.bpick{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.bpick button{background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.14);border-radius:18px;padding:14px 16px;text-align:left}
+.bpick button.on{background:rgba(255,255,255,.18);border-color:#CFC6FF}
+.bpick b{display:block;font-size:16px}
+.bpick span{font-size:14px;opacity:.85}
+.breath .chip{background:rgba(255,255,255,.1);color:#F2EEFF}
+.breath .chip.on{background:rgba(207,198,255,.25);border-color:#CFC6FF}
+.breath .btn{background:#CFC6FF;color:#1D1838}
+.breath .btn.ghost{background:transparent;color:#F2EEFF;border-color:rgba(255,255,255,.3)}
+.stage{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;text-align:center}
+.orbwrap{position:relative;width:260px;height:260px;display:grid;place-items:center}
+.orbwrap::before{content:"";position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(255,255,255,.18)}
+.bcircle{width:260px;height:260px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#E6DFFF,#9E8FE0 55%,#6C5CC4);box-shadow:0 0 60px rgba(158,143,224,.55);transform:scale(.42);will-change:transform}
+.bphase{font-family:var(--serif);font-size:32px}
+.bcount{font-size:18px;opacity:.8;min-height:27px}
+.chatlog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:8px 0 12px}
+.bub{max-width:88%;padding:12px 14px;border-radius:18px;white-space:pre-wrap;word-wrap:break-word}
+.bub.me{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:6px}
+.bub.ai{align-self:flex-start;background:var(--card);border-left:0;margin-top:0;border-bottom-left-radius:6px;box-shadow:var(--shadow)}
+.chatin{display:flex;gap:8px;align-items:flex-end}
+.chatin textarea{min-height:48px;max-height:140px;padding:12px 14px}
+.fine{font-size:12px;color:var(--muted);margin:10px 0 0}
+.banner{background:var(--accent-soft);border-radius:14px;padding:10px 14px;font-size:14px;margin-bottom:14px}
+#toast{position:fixed;left:0;right:0;bottom:calc(100px + var(--sab));z-index:60;display:flex;justify-content:center;pointer-events:none}
+#toast span{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:500;opacity:0;transform:translateY(8px);transition:.25s;max-width:86vw;text-align:center}
+#toast.show span{opacity:1;transform:none}
+.loading{text-align:center;color:var(--muted);padding:80px 0;font-family:var(--serif);font-size:20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="hd">
+    <div><div class="date" id="hdate"></div><h1 id="htitle">Today</h1></div>
+    <div class="acts"><button class="gear" data-act="settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button class="pill" data-act="breathe" aria-label="Open breathing exercises"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8" opacity=".6"/></svg>Breathe</button></div>
+  </header>
+  <main id="main"></main>
+</div>
+<nav id="tabs" aria-label="Sections"><div class="in" id="tabin"></div></nav>
+<div id="sheet"></div>
+<div id="overlay"></div>
+<div id="toast"><span></span></div>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const fmtDate=ts=>new Date(ts).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+const fmtTime=ts=>new Date(ts).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+const avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+let toastT;
+function toast(msg){const t=$('#toast');t.firstElementChild.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
+
+/* ---------- constants ---------- */
+const MOODS=[{n:'Rough'},{n:'Low'},{n:'Okay'},{n:'Good'},{n:'Great'}];
+const MOUTH=['M13 28 Q20 21 27 28','M14 27 Q20 23 26 27','M14 26 L26 26','M14 25 Q20 30 26 25','M12 23 Q20 34 28 23'];
+const TAGS=['Calm','Hopeful','Grateful','Focused','Energized','Tired','Anxious','Stressed','Overwhelmed','Lonely','Sad','Irritable'];
+const CATS=[{k:'me',n:'Me',c:'var(--m1)'},{k:'health',n:'Health',c:'var(--m3)'},{k:'people',n:'People',c:'var(--m5)'},{k:'work',n:'Work',c:'var(--m2)'},{k:'small',n:'Small thing',c:'var(--m4)'}];
+const PROMPTS=['What is one thing that felt lighter today than yesterday?','What did I need today that I didn’t ask for?','Who made me feel safe lately, and what did they do?','What am I carrying that isn’t mine to carry?','Describe a moment today you’d like to keep.','What would I say to a friend feeling exactly how I feel now?','What is draining me, and what is feeding me?','What small thing am I proud of this week?','What do I need to forgive myself for?','If today had a colour, what would it be and why?','What am I avoiding, and what is the smallest step toward it?','What has been harder than I’ve admitted?','Three things my body did for me today.','What do I want more of in my days?','What would feel like rest right now?'];
+const PATTERNS=[
+ {id:'box',name:'Box breathing',desc:'In 4 · hold 4 · out 4 · hold 4. Steadies a racing mind.',ph:[['Breathe in',4,1],['Hold',4,1],['Breathe out',4,.42],['Hold',4,.42]]},
+ {id:'478',name:'4-7-8',desc:'In 4 · hold 7 · out 8. For winding down or sleep.',ph:[['Breathe in',4,1],['Hold',7,1],['Breathe out',8,.42]]},
+ {id:'calm',name:'Even and easy',desc:'In 5 · out 5. A gentle, steady rhythm.',ph:[['Breathe in',5,1],['Breathe out',5,.42]]},
+ {id:'sigh',name:'Physiological sigh',desc:'Two quick in-breaths, one long sigh out. Quick relief from tension.',ph:[['Breathe in',2,.8],['A little more',1,1],['Slow sigh out',6,.42]]}
+];
+const COLS=['journal','moods','wins','wall','breaths'];
+
+/* ---------- state + storage (IndexedDB, on this device only) ---------- */
+const S={journal:[],moods:[],wins:[],wall:[],breaths:[]};
+let loading=true,idb=null,memOnly=false;
+/* Optional AI adapter. Define window.HAVEN_AI = async (input,{onText}) => ({text}) before this script runs
+   (input is a string, or an array of {role,content} ending on a user turn). Until then, AI buttons stay hidden. */
+let SAMPLE=null;
+const DICT=null;
+const sortCol=c=>S[c].sort((a,b)=>b.ts-a.ts);
+function openIDB(){return new Promise((res,rej)=>{
+  const r=indexedDB.open('haven',1);
+  r.onupgradeneeded=()=>{COLS.forEach(c=>{if(!r.result.objectStoreNames.contains(c))r.result.createObjectStore(c,{keyPath:'id'})})};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'));
+})}
+function tx(c,mode,fn){return new Promise((res,rej)=>{const t=idb.transaction(c,mode);fn(t.objectStore(c));t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const dbPut=(c,item)=>tx(c,'readwrite',s=>s.put(item));
+const dbDel=(c,id)=>tx(c,'readwrite',s=>s.delete(id));
+function dbAll(c){return new Promise((res,rej)=>{const q=idb.transaction(c,'readonly').objectStore(c).getAll();q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function put(c,item){
+  item=JSON.parse(JSON.stringify(item));
+  const i=S[c].findIndex(x=>x.id===item.id);if(i>=0)S[c][i]=item;else S[c].push(item);
+  sortCol(c);render();
+  if(idb){try{await dbPut(c,item)}catch(e){toast('Couldn\u2019t save. Storage may be full.')}}
+}
+async function del(c,id){
+  S[c]=S[c].filter(x=>x.id!==id);render();
+  if(idb){try{await dbDel(c,id)}catch(e){toast('Couldn\u2019t delete')}}
+}
+async function initStore(){
+  try{
+    if(!window.indexedDB)throw new Error('no indexedDB');
+    idb=await Promise.race([openIDB(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('storage timeout')),6000))]);
+    for(const c of COLS){S[c]=await dbAll(c);sortCol(c)}
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  }catch(e){idb=null;memOnly=true}
+  loading=false;render();
+}
+function initCaps(){if(typeof window.HAVEN_AI==='function')SAMPLE=window.HAVEN_AI}
+
+/* ---------- install tip, banners, settings, backup ---------- */
+const isStandalone=()=>window.navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function banners(){
+  let out='';
+  if(memOnly)out+='<div class="banner">This browser blocked private storage, so changes won\u2019t be kept after you close the app.</div>';
+  let dismissed=false;try{dismissed=localStorage.getItem('haven.tip')==='1'}catch(_){ }
+  if(isIOS&&!isStandalone()&&!dismissed)out+='<div class="banner" style="display:flex;gap:10px;align-items:flex-start"><span style="flex:1">Install Haven: tap <b>Share</b>, then <b>Add to Home Screen</b>. It opens full-screen and works offline.</span><button class="x" style="width:30px;height:30px;font-size:18px;flex:none" data-act="dismissTip" aria-label="Dismiss">\u00d7</button></div>';
+  return out;
+}
+function settingsSheet(){
+  sheet(`${head('Settings')}
+  <p class="lbl" style="margin-top:8px">Your data</p>
+  <p class="sub">Everything lives on this device only: ${S.journal.length} journal entr${S.journal.length===1?'y':'ies'}, ${S.moods.length} check-ins, ${S.wins.length} wins, ${S.wall.length} wall items. Nothing is uploaded anywhere.</p>
+  <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="btn soft" data-act="exportData">Save a backup</button><label class="btn ghost" style="cursor:pointer">Restore backup<input type="file" accept="application/json,.json" data-change="import" hidden></label></div>
+  <p class="fine">Back up now and then, and before you clear browser data or change phones. The file is plain JSON that only you hold.</p>
+  <p class="lbl">Erase</p>
+  <button class="btn danger" data-act="wipe">Erase everything on this device</button>
+  <p class="lbl">About</p>
+  <p class="sub">Haven \u00b7 ${isStandalone()?'installed app':'running in the browser'}${SAMPLE?' \u00b7 AI on':' \u00b7 AI off'}</p>`);
+}
+async function exportData(){
+  const data={app:'haven',version:1,exported:new Date().toISOString()};COLS.forEach(c=>data[c]=S[c]);
+  const name='haven-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  const file=new File([JSON.stringify(data)],name,{type:'application/json'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Haven backup'});toast('Backup ready');return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Backup saved');
+}
+async function importData(file){
+  try{
+    const data=JSON.parse(await file.text());
+    if(!data||data.app!=='haven')throw new Error('not a Haven backup');
+    let n=0;
+    for(const c of COLS){
+      const items=Array.isArray(data[c])?data[c].filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&typeof x.ts==='number'):[];
+      if(!items.length)continue;
+      items.forEach(it=>{const i=S[c].findIndex(x=>x.id===it.id);if(i>=0)S[c][i]=it;else S[c].push(it);n++});
+      sortCol(c);
+      if(idb)await tx(c,'readwrite',s=>items.forEach(it=>s.put(it)));
+    }
+    closeSheet();render();toast('Restored '+n+' item'+(n===1?'':'s'));
+  }catch(e){toast('That file isn\u2019t a Haven backup')}
+}
+async function wipeData(){
+  for(const c of COLS){S[c]=[];if(idb){try{await tx(c,'readwrite',s=>s.clear())}catch(_){ }}}
+  try{localStorage.removeItem('haven.draft')}catch(_){ }
+  closeSheet();render();toast('Everything erased');
+}
+
+/* ---------- faces ---------- */
+function face(v,s){return `<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="var(--m${v})"/><circle cx="14" cy="16" r="1.9" fill="#2B2833"/><circle cx="26" cy="16" r="1.9" fill="#2B2833"/><path d="${MOUTH[v-1]}" fill="none" stroke="#2B2833" stroke-width="2" stroke-linecap="round"/></svg>`}
+
+/* ---------- derived ---------- */
+function moodByDay(){const m={};S.moods.forEach(x=>{(m[dayKey(x.ts)]=m[dayKey(x.ts)]||[]).push(x.mood)});return m}
+function strip(n){
+  const bd=moodByDay();let out='';
+  for(let i=n-1;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const a=bd[dayKey(d.getTime())];
+    out+=`<div class="sd">${a?face(clamp(Math.round(avg(a)),1,5),30):'<span class="empty"></span>'}<span>${esc(d.toLocaleDateString(undefined,{weekday:'narrow'}))}</span></div>`}
+  return `<div class="strip">${out}</div>`;
+}
+function calmMinutes(days){const since=Date.now()-days*864e5;return Math.round(S.breaths.filter(b=>b.ts>=since).reduce((s,b)=>s+(b.secs||0),0)/60)}
+function contextText(){
+  const m=S.moods.slice(0,10).map(x=>`${fmtDate(x.ts)}: ${MOODS[x.mood-1].n}${x.energy?', energy '+x.energy+'/5':''}${x.sleep?', sleep '+x.sleep:''}${x.tags&&x.tags.length?', '+x.tags.join('/'):''}${x.note?' — "'+x.note.slice(0,140)+'"':''}`);
+  const w=S.wins.slice(0,10).map(x=>'- '+x.text.slice(0,160));
+  return (m.length?'Recent mood check-ins (newest first):\n'+m.join('\n')+'\n':'')+(w.length?'\nThings they are proud of:\n'+w.join('\n')+'\n':'');
+}
+
+/* ---------- views ---------- */
+let tab='today',winPick=Math.floor(Math.random()*1000),wallPick=Math.floor(Math.random()*1000);
+const TITLES={today:'Today',journal:'Journal',wall:'The Wall',mood:'Mood',wins:'Wins'};
+const ICONS={
+ today:'<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
+ journal:'<path d="M6 4h11a1 1 0 0 1 1 1v14H7a2 2 0 0 0-2 2V5a1 1 0 0 1 1-1z"/><path d="M5 19a2 2 0 0 1 2-2h11"/>',
+ wall:'<rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/>',
+ mood:'<path d="M3 12h4l2-6 4 12 2-6h6"/>',
+ wins:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
+};
+const STAR='<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>';
+const PLUS='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
+const aiBtn=(act,label,extra='')=>SAMPLE?`<button class="btn soft sm" data-act="${act}" ${extra}>✦ ${label}</button>`:'';
+
+function render(){
+  const main=$('#main');if(!main)return;
+  const y=window.scrollY;
+  $('#hdate').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  $('#htitle').textContent=TITLES[tab];
+  $('#tabin').innerHTML=Object.keys(TITLES).map(k=>`<button class="${k===tab?'on':''}" data-act="tab" data-t="${k}" aria-label="${TITLES[k]}"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${k==='wall'?'Wall':TITLES[k]}</button>`).join('');
+  if(loading){main.innerHTML='<div class="loading">Opening your space…</div>';return}
+  main.innerHTML=banners()+({today:vToday,journal:vJournal,wall:vWall,mood:vMood,wins:vWins}[tab])();
+  window.scrollTo(0,y);
+}
+
+function vToday(){
+  const h=new Date().getHours();
+  const greet=h<5?'Still up?':h<12?'Good morning.':h<18?'Good afternoon.':'Good evening.';
+  const today=S.moods.filter(x=>dayKey(x.ts)===dayKey(Date.now()));
+  const last=S.moods[0];
+  const win=S.wins.length?S.wins[winPick%S.wins.length]:null;
+  const wi=S.wall.length?S.wall[wallPick%S.wall.length]:null;
+  const prompt=PROMPTS[Math.floor(Date.now()/864e5)%PROMPTS.length];
+  const calm=calmMinutes(7);
+  return `
+  <div class="greet">${greet}</div>
+  <section class="card">
+    <h3>How are you, right now?</h3>
+    <p class="sub">${today.length?`${today.length} check-in${today.length>1?'s':''} today · last felt ${MOODS[last.mood-1].n.toLowerCase()} at ${esc(fmtTime(last.ts))}`:'Tap the one closest. You can add detail after.'}</p>
+    <div class="orbs">${[1,2,3,4,5].map(v=>`<button class="orb" data-act="moodNew" data-v="${v}" aria-label="${MOODS[v-1].n}">${face(v,52)}<span>${MOODS[v-1].n}</span></button>`).join('')}</div>
+  </section>
+  <section class="card">
+    <h3>A hard moment?</h3>
+    <p class="sub">Three ways to get through it.</p>
+    <div class="kit">
+      <button data-act="breathe"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/></svg>Breathe</button>
+      <button data-act="hard"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>My wins</button>
+      ${SAMPLE?`<button data-act="chat"><svg viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Talk it through</button>`:`<button data-act="tab" data-t="journal"><svg viewBox="0 0 24 24">${ICONS.journal}</svg>Write it out</button>`}
+    </div>
+  </section>
+  <section class="card">
+    <h3>Remember this</h3>
+    ${win?`<div class="winline"><span class="dot" style="background:${catOf(win.cat).c}"></span><div><div class="quote">${esc(win.text)}</div><div class="by">${esc(fmtDate(win.ts))}</div></div></div>
+      <div class="row" style="margin-top:12px"><button class="btn soft sm" data-act="anotherWin">Another</button></div>`
+      :`<p class="empty-note">Your wins will show up here on the days you need them. Add your first one — it can be tiny.</p><button class="btn soft sm" data-act="tab" data-t="wins">Add a win</button>`}
+  </section>
+  <section class="card">
+    <h3>Today’s prompt</h3>
+    <div class="prompt">${esc(prompt)}</div>
+    <button class="btn sm" data-act="journalNew" data-p="${esc(prompt)}">Write about it</button>
+  </section>
+  ${wi?`<section class="card"><h3>From your wall</h3><div style="margin-top:10px">${wallCard(wi,true)}</div></section>`:''}
+  <section class="card">
+    <h3>This week</h3>
+    ${strip(7)}
+    <p class="sub" style="margin-top:12px">${S.journal.filter(j=>j.ts>Date.now()-6048e5).length} journal entries · ${calm} calm minute${calm===1?'':'s'}</p>
+  </section>`;
+}
+function catOf(k){return CATS.find(c=>c.k===k)||CATS[0]}
+
+function vJournal(){
+  const list=S.journal.map(j=>`<button class="card jc" data-act="journalOpen" data-id="${esc(j.id)}" style="margin-bottom:12px">
+    <div class="meta"><span>${esc(fmtDate(j.ts))} · ${esc(fmtTime(j.ts))}</span>${j.mood?face(j.mood,18):''}${j.reflection?'<span class="tag">✦ reflected</span>':''}</div>
+    <p>${esc(j.text)}</p></button>`).join('');
+  return `<p class="sub" style="margin:0 0 14px">Private, just for you. ${S.journal.length?`${S.journal.length} entr${S.journal.length===1?'y':'ies'} so far.`:''}</p>
+  ${list||'<div class="card"><h3>A blank page, no rules.</h3><p class="sub">Write a line or a thousand. Nothing here needs to be tidy.</p></div>'}
+  <button class="fab" data-act="journalNew" aria-label="New entry">${PLUS}</button>`;
+}
+
+function wallCard(w,mini){
+  const k=w.kind||'note';
+  if(k==='image'&&/^data:image\/(jpeg|png|webp);/.test(w.img||''))
+    return `<button class="wc" data-act="wallOpen" data-id="${esc(w.id)}"><img src="${esc(w.img)}" alt="${esc(w.text||'Saved image')}">${w.text?`<div class="cap">${esc(w.text)}</div>`:''}</button>`;
+  const bg=`var(--w${clamp(w.color||0,0,5)})`;
+  if(k==='quote')return `<button class="wc quote" data-act="wallOpen" data-id="${esc(w.id)}" style="background:${bg}"><div class="pad"><div class="t">“${esc(w.text)}”</div>${w.author?`<div class="by">— ${esc(w.author)}</div>`:''}</div></button>`;
+  return `<button class="wc note" data-act="wallOpen" data-id="${esc(w.id)}" style="background:${bg}"><div class="pad"><div class="t">${esc(w.text)}</div></div></button>`;
+}
+function vWall(){
+  return `<p class="sub" style="margin:0 0 14px">Quotes, words and pictures that hold you up.</p>
+  ${S.wall.length?`<div class="wall">${S.wall.map(w=>wallCard(w)).join('')}</div>`:'<div class="card"><h3>Your wall is empty.</h3><p class="sub">Pin a quote you love, a line you need to hear, or a photo that makes you breathe easier.</p></div>'}
+  <button class="fab" data-act="wallNew" aria-label="Add to wall">${PLUS}</button>`;
+}
+
+function vMood(){
+  const n=S.moods.length;
+  const bd=moodByDay();const week=[],prev=[];
+  for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()-i);const a=bd[dayKey(d.getTime())];if(a)(i<7?week:prev).push(avg(a))}
+  const wa=week.length?avg(week):null,pa=prev.length?avg(prev):null;
+  const tagCount={};S.moods.filter(x=>x.ts>Date.now()-30*864e5).forEach(x=>(x.tags||[]).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+  const top=Object.entries(tagCount).sort((a,b)=>b[1]-a[1]).slice(0,4);
+  const sl={};S.moods.forEach(x=>{if(x.sleep)(sl[x.sleep]=sl[x.sleep]||[]).push(x.mood)});
+  let sleepNote='';
+  if(sl.good&&sl.poor&&sl.good.length>=2&&sl.poor.length>=2)sleepNote=`On good-sleep days you average ${avg(sl.good).toFixed(1)}/5. On poor-sleep days, ${avg(sl.poor).toFixed(1)}/5.`;
+  return `
+  <div class="card"><h3>Last 30 days</h3>${chart()}</div>
+  <div class="grid2" style="margin-bottom:14px">
+    <div class="stat"><b>${wa==null?'–':wa.toFixed(1)}</b><span>avg this week${wa!=null&&pa!=null?(wa>pa+.2?' · up':wa<pa-.2?' · down':' · steady'):''}</span></div>
+    <div class="stat"><b>${n}</b><span>check-ins logged</span></div>
+  </div>
+  ${top.length||sleepNote?`<div class="card"><h3>Patterns</h3>${top.length?`<p class="sub" style="margin:6px 0 8px">Most common this month</p><div class="chips">${top.map(t=>`<span class="chip on">${esc(t[0])} · ${t[1]}</span>`).join('')}</div>`:''}${sleepNote?`<p style="margin:12px 0 0">${esc(sleepNote)}</p>`:''}</div>`:''}
+  ${n>=3&&SAMPLE?`<div class="card"><h3>Read my month</h3><p class="sub">Claude looks over your check-ins and points out patterns, kindly.</p><div style="margin-top:12px">${aiBtn('insights','Find patterns')}</div></div>`:''}
+  <div class="card"><h3>Log</h3>${n?S.moods.slice(0,60).map(m=>`<button class="mrow" data-act="moodEdit" data-id="${esc(m.id)}">${face(m.mood,38)}<span class="tx"><b>${MOODS[m.mood-1].n}</b><span>${esc(fmtDate(m.ts))} · ${esc(fmtTime(m.ts))}${m.tags&&m.tags.length?' · '+esc(m.tags.join(', ')):''}${m.note?' — '+esc(m.note):''}</span></span></button>`).join(''):'<p class="empty-note">No check-ins yet. Log your first from Today.</p>'}</div>
+  <button class="fab" data-act="moodNew" aria-label="Log mood">${PLUS}</button>`;
+}
+function chart(){
+  const W=340,H=150,px=34,py=16,N=30;const bd=moodByDay();const pts=[];
+  for(let i=0;i<N;i++){const d=new Date();d.setDate(d.getDate()-(N-1-i));const a=bd[dayKey(d.getTime())];if(a)pts.push({x:px+i*(W-px-10)/(N-1),v:avg(a)})}
+  const Y=v=>py+(5-v)/4*(H-2*py);
+  let g='';for(let v=1;v<=5;v++)g+=`<line x1="${px}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/>`;
+  const path=pts.length>1?`<polyline points="${pts.map(p=>p.x.toFixed(1)+','+Y(p.v).toFixed(1)).join(' ')}" fill="none" stroke="var(--accent)" stroke-opacity=".55" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`:'';
+  const dots=pts.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="5.5" fill="var(--m${clamp(Math.round(p.v),1,5)})" stroke="var(--card)" stroke-width="2"/>`).join('');
+  const d0=new Date();d0.setDate(d0.getDate()-(N-1));
+  return `<svg class="chart" viewBox="0 0 ${W} ${H+18}" role="img" aria-label="Mood over the last 30 days">${g}<text x="0" y="${Y(5)+4}">Great</text><text x="0" y="${Y(1)+4}">Rough</text>${path}${dots}<text x="${px}" y="${H+10}">${esc(d0.toLocaleDateString(undefined,{month:'short',day:'numeric'}))}</text><text x="${W-6}" y="${H+10}" text-anchor="end">Today</text></svg>${pts.length?'':'<p class="empty-note">Your mood line will draw itself as you check in.</p>'}`;
+}
+
+function vWins(){
+  const ci=new Set(S.moods.map(x=>dayKey(x.ts))).size,calm=calmMinutes(3650);
+  const B=[
+   {n:'First check-in',g:'☾',ok:S.moods.length>=1},
+   {n:'7 check-in days',g:'❍',ok:ci>=7,p:Math.min(ci,7)+'/7'},
+   {n:'First entry',g:'✎',ok:S.journal.length>=1},
+   {n:'10 entries',g:'✿',ok:S.journal.length>=10,p:Math.min(S.journal.length,10)+'/10'},
+   {n:'10 wins',g:'★',ok:S.wins.length>=10,p:Math.min(S.wins.length,10)+'/10'},
+   {n:'25 wins',g:'✦',ok:S.wins.length>=25,p:Math.min(S.wins.length,25)+'/25'},
+   {n:'10 calm min',g:'○',ok:calm>=10,p:Math.min(calm,10)+'/10'},
+   {n:'Wall of 5',g:'▦',ok:S.wall.length>=5,p:Math.min(S.wall.length,5)+'/5'}];
+  const month=S.wins.filter(w=>w.ts>Date.now()-30*864e5).length;
+  const wins=[...S.wins].sort((a,b)=>(b.star?1:0)-(a.star?1:0)||b.ts-a.ts);
+  return `<p class="sub" style="margin:0 0 12px">Proof, for the days your brain says there isn’t any.</p>
+  <div class="grid2" style="margin-bottom:12px"><div class="stat"><b>${S.wins.length}</b><span>wins collected</span></div><div class="stat"><b>${month}</b><span>in the last 30 days</span></div></div>
+  <div class="badges">${B.map(b=>`<div class="badge ${b.ok?'ok':''}"><i>${b.g}</i>${esc(b.n)}<small>${b.ok?'earned':esc(b.p||'')}</small></div>`).join('')}</div>
+  ${wins.length?wins.map(w=>`<div class="card"><div class="win"><span class="bar" style="background:${catOf(w.cat).c}"></span><button style="flex:1;text-align:left" data-act="winEdit" data-id="${esc(w.id)}"><div>${esc(w.text)}</div><div class="by">${esc(catOf(w.cat).n)} · ${esc(fmtDate(w.ts))}</div></button><button class="star ${w.star?'on':''}" data-act="winStar" data-id="${esc(w.id)}" aria-label="Pin for hard days">${STAR}</button></div></div>`).join(''):'<div class="card"><h3>Start your board.</h3><p class="sub">Finished a task? Replied to a text? Got out of bed? It counts. Add it.</p></div>'}
+  <button class="fab" data-act="winNew" aria-label="Add a win">${PLUS}</button>`;
+}
+
+/* ---------- sheets ---------- */
+function syncLock(){document.body.classList.toggle('lock',$('#sheet').classList.contains('open')||!!$('#overlay').firstChild)}
+function sheet(html,cls=''){
+  const s=$('#sheet');
+  s.innerHTML=`<div class="scrim" data-act="closeSheet"></div><div class="sheet ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  void s.offsetHeight;s.classList.add('open');syncLock();
+}
+function closeSheet(){
+  const s=$('#sheet');s.classList.remove('open');syncLock();
+  if(DICT&&$('#micbtn'))DICT.stop().catch(()=>{});
+  setTimeout(()=>{if(!s.classList.contains('open'))s.innerHTML=''},300);
+}
+const head=(t)=>`<div class="sh-h"><h3>${t}</h3><button class="x" data-act="closeSheet" aria-label="Close">×</button></div>`;
+
+function moodSheet(preset,id){
+  const e=id?S.moods.find(x=>x.id===id):null;const m=e?e.mood:preset||0;
+  sheet(`${head(e?'Edit check-in':'Check in')}
+  <p class="lbl" style="margin-top:8px">How are you feeling?</p>
+  <div class="orbs" id="mo">${[1,2,3,4,5].map(v=>`<button class="orb ${v===m?'on':''}" data-act="sel" data-v="${v}" aria-label="${MOODS[v-1].n}">${face(v,52)}<span>${MOODS[v-1].n}</span></button>`).join('')}</div>
+  <p class="lbl">Energy</p>
+  <div class="seg" id="me">${[1,2,3,4,5].map(v=>`<button class="${e&&e.energy===v?'on':''}" data-act="sel" data-opt="1" data-v="${v}">${v}</button>`).join('')}</div>
+  <div class="hint"><span>drained</span><span>buzzing</span></div>
+  <p class="lbl">Last night’s sleep</p>
+  <div class="seg" id="ms">${['poor','ok','good'].map(v=>`<button class="${e&&e.sleep===v?'on':''}" data-act="sel" data-opt="1" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div>
+  <p class="lbl">What’s in the mix?</p>
+  <div class="chips" id="mt">${TAGS.map(t=>`<button class="chip ${e&&e.tags&&e.tags.includes(t)?'on':''}" data-act="tog" data-v="${t}">${t}</button>`).join('')}</div>
+  <p class="lbl">Note (optional)</p>
+  <textarea id="mnote" rows="3" placeholder="Anything you want to remember about now…">${esc(e?e.note:'')}</textarea>
+  <div class="row" style="margin-top:16px"><button class="btn" style="flex:1" data-act="saveMood" data-id="${e?esc(e.id):''}">Save</button>${e?`<button class="btn danger" data-act="delMood" data-id="${esc(e.id)}">Delete</button>`:''}</div>`);
+}
+
+function hardSheet(gentle){
+  const pool=S.wins.filter(w=>w.star);const rest=S.wins.filter(w=>!w.star);
+  const pick=[...pool.sort(()=>Math.random()-.5),...rest.sort(()=>Math.random()-.5)].slice(0,3);
+  const wi=S.wall.filter(w=>w.kind!=='image');const q=wi.length?wi[Math.floor(Math.random()*wi.length)]:null;
+  sheet(`${head(gentle?'Thanks for checking in':'You’re not alone in this')}
+  <p class="sub" style="margin-bottom:14px">${gentle?'That sounds heavy. Here’s some company from your own life.':'Hard moments pass. Here are a few true things from your own life.'}</p>
+  <div class="row" style="margin-bottom:14px"><button class="btn" style="flex:1" data-act="breathe">Breathe with me</button>${SAMPLE?`<button class="btn soft" style="flex:1" data-act="chat">Talk it through</button>`:''}</div>
+  <p class="lbl">Things you’ve done</p>
+  ${pick.length?pick.map(w=>`<div class="card" style="margin-bottom:10px"><div class="winline"><span class="dot" style="background:${catOf(w.cat).c}"></span><div>${esc(w.text)}<div class="by">${esc(fmtDate(w.ts))}</div></div></div></div>`).join(''):'<p class="empty-note">No wins saved yet. Even these count: you opened this app, and you’re looking after yourself.</p>'}
+  ${q?`<p class="lbl">From your wall</p>${wallCard(q,true).replace('data-act="wallOpen"','data-act="noop"')}`:''}
+  <p class="fine">If you feel unsafe or might hurt yourself, please contact your local emergency number or a crisis line, or reach out to someone you trust right now.</p>`);
+}
+
+let jEditId=null;
+function journalSheet(id,promptText){
+  const e=id?S.journal.find(x=>x.id===id):null;jEditId=e?e.id:null;
+  let draft='';try{if(!e){const d=JSON.parse(localStorage.getItem('haven.draft')||'null');if(d&&d.text&&!promptText){draft=d.text;promptText=d.prompt}else if(d&&d.text&&promptText&&d.prompt===promptText)draft=d.text}}catch(_){ }
+  const m=e?e.mood||0:0;
+  sheet(`<div class="sh-h"><button class="btn ghost sm" data-act="closeSheet">Cancel</button><button class="btn sm" data-act="saveJournal">Save</button></div>
+  <div class="prompt" id="jprompt" ${promptText||(e&&e.prompt)?'':'hidden'}>${esc(promptText||(e&&e.prompt)||'')}</div>
+  <div class="toolbar">${SAMPLE?`<button class="btn soft sm" data-act="aiPrompt">✦ Prompt me</button>`:''}${DICT?`<button class="btn soft sm mic" id="micbtn" data-act="mic">Dictate</button>`:''}<span class="sub" style="margin-left:auto;font-size:13px">${esc(fmtDate(e?e.ts:Date.now()))}</span></div>
+  <textarea id="jtext" placeholder="What’s on your mind?" autofocus>${esc(e?e.text:draft)}</textarea>
+  <div class="lbl" style="margin:10px 0 6px">Mood (optional)</div>
+  <div class="orbs" id="jm" style="margin:0 0 4px">${[1,2,3,4,5].map(v=>`<button class="orb ${v===m?'on':''}" data-act="sel" data-opt="1" data-v="${v}" aria-label="${MOODS[v-1].n}" style="padding:2px">${face(v,34)}</button>`).join('')}</div>`,'full');
+  const ta=$('#jtext');if(ta)ta.addEventListener('input',saveDraft);
+}
+function saveDraft(){try{const ta=$('#jtext');if(!ta||jEditId)return;const p=$('#jprompt');localStorage.setItem('haven.draft',JSON.stringify({text:ta.value,prompt:p&&!p.hidden?p.textContent:''}))}catch(_){ }}
+
+function journalView(id){
+  const e=S.journal.find(x=>x.id===id);if(!e)return;
+  sheet(`${head(esc(fmtDate(e.ts)))}
+  <p class="sub" style="margin:0 0 10px">${esc(fmtTime(e.ts))}${e.mood?' · felt '+MOODS[e.mood-1].n.toLowerCase():''}</p>
+  ${e.prompt?`<div class="prompt">${esc(e.prompt)}</div>`:''}
+  <div style="white-space:pre-wrap;font-size:17px;line-height:1.6">${esc(e.text)}</div>
+  <div id="refl">${e.reflection?`<div class="ai"><small>✦ Reflection</small>${esc(e.reflection)}</div>`:''}</div>
+  <div class="row" style="margin-top:18px;flex-wrap:wrap">${SAMPLE?`<button class="btn soft" data-act="reflect" data-id="${esc(e.id)}">✦ ${e.reflection?'Reflect again':'Reflect with Claude'}</button>`:''}<button class="btn ghost" data-act="journalEdit" data-id="${esc(e.id)}">Edit</button><button class="btn danger" data-act="delJournal" data-id="${esc(e.id)}">Delete</button></div>
+  ${SAMPLE?'<p class="fine">Reflecting sends this entry to Claude. Entries are never sent unless you tap it.</p>':''}`);
+}
+
+function wallSheet(){
+  sheet(`${head('Add to your wall')}
+  <div class="tabs-s" id="wk"><button class="on" data-act="wkind" data-k="quote">Quote</button><button data-act="wkind" data-k="note">Words</button><button data-act="wkind" data-k="image">Image</button></div>
+  <div id="wbody"></div>
+  <div class="row" style="margin-top:16px"><button class="btn" style="flex:1" data-act="saveWall">Pin it</button></div>`);
+  wallKind('quote');
+}
+let wKind='quote',wImg='';
+function wallKind(k){
+  wKind=k;wImg='';
+  document.querySelectorAll('#wk button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+  const sw=`<div class="sw" id="wsw">${[0,1,2,3,4,5].map(i=>`<button class="${i===0?'on':''}" data-act="sel" data-v="${i}" style="background:var(--w${i})" aria-label="Colour ${i+1}"></button>`).join('')}</div>`;
+  $('#wbody').innerHTML=k==='quote'?`<textarea id="wtext" rows="4" placeholder="A line that helps…"></textarea><input type="text" id="wauth" placeholder="Who said it? (optional)" style="margin-top:10px">${sw}`
+   :k==='note'?`<textarea id="wtext" rows="4" placeholder="Something to tell yourself…"></textarea>${sw}`
+   :`<input type="file" id="wfile" accept="image/*" data-change="wfile"><div id="wprev"></div><input type="text" id="wtext" placeholder="Caption (optional)" style="margin-top:10px">`;
+}
+
+function winSheet(id){
+  const e=id?S.wins.find(x=>x.id===id):null;
+  sheet(`${head(e?'Edit win':'Add a win')}
+  <textarea id="wintext" rows="3" placeholder="What did you do or get through? Tiny counts.">${esc(e?e.text:'')}</textarea>
+  <p class="lbl">Kind of win</p>
+  <div class="chips" id="wc">${CATS.map((c,i)=>`<button class="chip ${(e?e.cat===c.k:i===0)?'on':''}" data-act="sel" data-v="${c.k}">${c.n}</button>`).join('')}</div>
+  <div class="row" style="margin-top:18px"><button class="btn" style="flex:1" data-act="saveWin" data-id="${e?esc(e.id):''}">Save</button>${e?`<button class="btn danger" data-act="delWin" data-id="${esc(e.id)}">Delete</button>`:''}</div>`);
+}
+
+/* ---------- AI ---------- */
+const SYS='You are the gentle companion inside "Haven", one person’s private wellness app. You are warm, calm and plain-spoken, like a wise friend. You are not a therapist and never diagnose or give medical advice. Never use bullet points, headings or clinical jargon. Don’t flatter, don’t lecture, and don’t be saccharine. If the person mentions wanting to die, harming themselves or someone else, or being in danger, respond with care, tell them plainly to contact local emergency services or a crisis line or someone they trust right now, and keep it short.';
+function aiErr(e){const c=e&&e.code;if(c==='not_granted')return 'Claude isn’t switched on for this page yet. Tap again and allow it.';if(c==='rate_limited')return 'Claude needs a short breather. Try again in a minute.';return 'Couldn’t reach Claude just now. Your writing is safe.'}
+async function ai(prompt,onText){
+  if(!SAMPLE)throw {code:'not_granted'};
+  const r=await SAMPLE(SYS+'\n\n'+prompt,{cache:false,onText:o=>onText&&onText(o.text)});
+  return (r.text||'').trim();
+}
+
+/* chat */
+let chat={msgs:[],ctx:true,busy:false};
+function openChat(starter){
+  chat={msgs:[],ctx:chat.ctx,busy:false};
+  closeSheet();
+  $('#overlay').innerHTML=`<div id="chatov"><div class="sh-h"><h3>Talk it through</h3><button class="x" data-act="closeOverlay" aria-label="Close">×</button></div>
+  <div class="chatlog" id="clog"><div class="bub ai">I’m here. What’s going on, or what do you need right now?</div></div>
+  <div class="chips" id="cstart" style="margin-bottom:10px">${['I’m having a hard day','Remind me what I’ve done','Help me untangle something','I can’t switch off'].map(t=>`<button class="chip" data-act="starter" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+  <div class="chatin"><textarea id="cin" rows="1" placeholder="Type here…"></textarea><button class="btn" data-act="sendChat" id="csend">Send</button></div>
+  <label class="fine" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cctx" ${chat.ctx?'checked':''} data-change="cctx"> Let Claude see my recent moods and wins</label>
+  <p class="fine">Haven isn’t therapy or emergency help. If you’re in danger or thinking of hurting yourself, contact local emergency services or a crisis line now.</p></div>`;
+  syncLock();
+  const cin=$('#cin');cin.addEventListener('input',()=>{cin.style.height='auto';cin.style.height=Math.min(cin.scrollHeight,140)+'px'});
+  cin.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ACT.sendChat()}});
+  if(starter)sendChat(starter);
+}
+function addBub(cls,text){const b=document.createElement('div');b.className='bub '+cls;b.textContent=text;const l=$('#clog');l.appendChild(b);l.scrollTop=l.scrollHeight;return b}
+async function sendChat(text){
+  if(chat.busy||!text)return;
+  const st=$('#cstart');if(st)st.remove();
+  chat.busy=true;$('#csend').disabled=true;
+  addBub('me',text);chat.msgs.push({role:'user',content:text});
+  const bub=addBub('ai','…');
+  const msgs=chat.msgs.map(m=>({role:m.role,content:m.content}));
+  msgs[0].content=SYS+'\n\n'+(chat.ctx&&(S.moods.length||S.wins.length)?'Background about this person (use gently, only when it helps, never recite it):\n'+contextText()+'\n':'')+'Reply in 2–5 short sentences unless they ask for more. Ask at most one question. Their first message:\n'+msgs[0].content;
+  try{
+    const r=await SAMPLE(msgs,{cache:false,onText:o=>{bub.textContent=o.text;$('#clog').scrollTop=1e9}});
+    const t=(r.text||'').trim();bub.textContent=t;chat.msgs.push({role:'assistant',content:t});
+  }catch(e){bub.textContent=aiErr(e);chat.msgs.pop()}
+  chat.busy=false;const b=$('#csend');if(b)b.disabled=false;$('#clog')&&($('#clog').scrollTop=1e9);
+}
+
+/* ---------- breathing ---------- */
+let B=null,bSel='box',bMin=2;
+function openBreath(){
+  closeSheet();
+  $('#overlay').innerHTML=`<div class="breath" id="bov"><div class="sh-h"><h3>Breathe</h3><button class="x" style="background:rgba(255,255,255,.12);color:#F2EEFF" data-act="closeOverlay" aria-label="Close">×</button></div>
+  <p style="opacity:.85;margin:4px 0 0">Pick a rhythm. Follow the circle. Nothing else to do.</p>
+  <div class="bpick" id="bpick">${PATTERNS.map(p=>`<button class="${p.id===bSel?'on':''}" data-act="bsel" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.desc)}</span></button>`).join('')}</div>
+  <div class="chips" id="bdur" style="margin-bottom:18px">${[1,2,5].map(m=>`<button class="chip ${m===bMin?'on':''}" data-act="bdur" data-m="${m}">${m} min</button>`).join('')}</div>
+  <button class="btn" data-act="bstart" style="margin-top:auto">Begin</button></div>`;
+  syncLock();
+}
+function startBreath(){
+  const p=PATTERNS.find(x=>x.id===bSel);
+  $('#bov').innerHTML=`<div class="stage"><div class="orbwrap"><div class="bcircle" id="bc"></div></div><div><div class="bphase" id="bph">Get comfortable</div><div class="bcount" id="bct"></div></div></div>
+  <button class="btn ghost" data-act="bend">End</button>`;
+  B={p,dur:bMin*60000,el:0,last:0,idx:-1,stop:false};
+  B.raf=requestAnimationFrame(tick);
+}
+function tick(now){
+  if(!B||B.stop)return;
+  const dt=B.last?Math.min(now-B.last,100):0;B.last=now;B.el+=dt;
+  if(B.el>=B.dur){finishBreath(true);return}
+  const ph=B.p.ph,cyc=ph.reduce((s,x)=>s+x[1],0)*1000,t=B.el%cyc;
+  let acc=0,i=0;while(i<ph.length-1&&t>=acc+ph[i][1]*1000){acc+=ph[i][1]*1000;i++}
+  const prevTarget=ph[(i+ph.length-1)%ph.length][2],target=ph[i][2];
+  const pr=(t-acc)/(ph[i][1]*1000),e=.5-.5*Math.cos(Math.PI*clamp(pr,0,1));
+  const sc=prevTarget+(target-prevTarget)*e;
+  const bc=$('#bc');if(bc)bc.style.transform='scale('+sc.toFixed(3)+')';
+  if(i!==B.idx){B.idx=i;const el=$('#bph');if(el)el.textContent=ph[i][0]}
+  const left=Math.ceil(ph[i][1]-(t-acc)/1000);const ct=$('#bct');if(ct)ct.textContent=left>0?left:'';
+  B.raf=requestAnimationFrame(tick);
+}
+function finishBreath(done){
+  if(!B)return;B.stop=true;cancelAnimationFrame(B.raf);
+  const secs=Math.round(B.el/1000);const el=$('#bov');
+  if(secs>=15)put('breaths',{id:uid(),ts:Date.now(),secs,pattern:B.p.id});
+  B=null;if(!el)return;
+  el.innerHTML=`<div class="stage"><div><h2 style="font-size:32px">${done?'Well done.':'That’s okay.'}</h2><p style="opacity:.85;max-width:280px;margin:10px auto 0">${secs>=15?`${Math.max(1,Math.round(secs/60))} minute${secs>=90?'s':''} of breathing.`:'Even a few breaths help.'} Notice how your body feels now.</p></div></div>
+  <div class="row"><button class="btn ghost" style="flex:1" data-act="closeOverlay">Close</button><button class="btn" style="flex:1" data-act="moodNew" data-after="1">Check in</button></div>`;
+}
+function closeOverlay(){if(B)finishBreath(false);if(DICT&&chat.busy===false){}$('#overlay').innerHTML='';syncLock()}
+document.addEventListener('visibilitychange',()=>{if(B)B.last=0});
+
+/* ---------- actions ---------- */
+const ACT={
+ noop(){},
+ tab(t){tab=t.dataset.t;closeOverlay();render();window.scrollTo(0,0)},
+ closeSheet,closeOverlay,
+ breathe:openBreath,
+ hard(){hardSheet(false)},
+ chat(){openChat()},
+ starter(t){sendChat(t.dataset.t)},
+ sendChat(){const c=$('#cin');if(!c)return;const v=c.value.trim();if(!v||chat.busy)return;c.value='';c.style.height='auto';sendChat(v)},
+ anotherWin(){winPick++;render()},
+ sel(t){
+   const grp=t.parentElement;
+   if(t.dataset.opt&&t.classList.contains('on')){t.classList.remove('on');return}
+   grp.querySelectorAll('[data-act=sel]').forEach(x=>x.classList.remove('on'));t.classList.add('on');
+ },
+ tog(t){t.classList.toggle('on')},
+ /* mood */
+ moodNew(t){
+   if(t&&t.dataset.after)closeOverlay();
+   moodSheet(t&&t.dataset.v?+t.dataset.v:0)},
+ moodEdit(t){moodSheet(0,t.dataset.id)},
+ async saveMood(t){
+   const mo=$('#mo .on');if(!mo){toast('Pick how you feel first');return}
+   const old=t.dataset.id?S.moods.find(x=>x.id===t.dataset.id):null;
+   const en=$('#me .on'),sl=$('#ms .on');
+   const item={id:old?old.id:uid(),ts:old?old.ts:Date.now(),mood:+mo.dataset.v,energy:en?+en.dataset.v:0,sleep:sl?sl.dataset.v:'',tags:[...document.querySelectorAll('#mt .on')].map(x=>x.dataset.v),note:$('#mnote').value.trim()};
+   closeSheet();await put('moods',item);toast('Logged');
+   if(!old&&item.mood<=2)setTimeout(()=>hardSheet(true),350);
+ },
+ async delMood(t){closeSheet();await del('moods',t.dataset.id);toast('Deleted')},
+ /* journal */
+ journalNew(t){journalSheet(null,t&&t.dataset.p)},
+ journalOpen(t){journalView(t.dataset.id)},
+ journalEdit(t){journalSheet(t.dataset.id)},
+ async saveJournal(){
+   const text=$('#jtext').value.trim();if(!text){toast('Write something first');return}
+   const old=jEditId?S.journal.find(x=>x.id===jEditId):null;
+   const m=$('#jm .on'),p=$('#jprompt');
+   const item=Object.assign({},old||{},{id:old?old.id:uid(),ts:old?old.ts:Date.now(),text,mood:m?+m.dataset.v:0,prompt:p&&!p.hidden?p.textContent:''});
+   if(DICT)DICT.stop().catch(()=>{});
+   try{localStorage.removeItem('haven.draft')}catch(_){ }
+   closeSheet();await put('journal',item);toast('Saved');
+ },
+ async delJournal(t){
+   if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Tap again to delete';return}
+   closeSheet();await del('journal',t.dataset.id);toast('Deleted');
+ },
+ mic(){if(!DICT)return;const b=$('#micbtn');if(b&&b.classList.contains('live')){DICT.stop().catch(()=>{});return}DICT.start().catch(e=>{if(e&&e.code==='not_granted')toast('Microphone not allowed')})},
+ async aiPrompt(t){
+   t.disabled=true;const p=$('#jprompt');
+   try{
+     const txt=await ai((contextText()?'Recent context:\n'+contextText()+'\n':'')+'Write ONE journaling prompt for this person today: a single open question, under 25 words, gentle and specific, not generic. Output only the question.');
+     p.textContent=txt.replace(/^["“]|["”]$/g,'');p.hidden=false;saveDraft();
+   }catch(e){toast(aiErr(e))}
+   t.disabled=false;
+ },
+ async reflect(t){
+   const e=S.journal.find(x=>x.id===t.dataset.id);if(!e)return;
+   const out=$('#refl');t.disabled=true;
+   out.innerHTML='<div class="ai"><small>✦ Reflection</small><span id="rtx">Reading…</span></div>';
+   const rt=$('#rtx');
+   try{
+     const txt=await ai('Journal entry:\n"""\n'+e.text+'\n"""\n\nReflect this back in under 120 words. Name what you notice about how they are feeling, offer one gentle reframe only if it is genuinely useful, and end with one small kind next step or one open question. Speak directly to them as "you".',x=>rt.textContent=x);
+     rt.textContent=txt;await put('journal',Object.assign({},e,{reflection:txt}));
+   }catch(err){out.innerHTML='';toast(aiErr(err))}
+   t.disabled=false;
+ },
+ async insights(t){
+   t.disabled=true;
+   sheet(`${head('Your month, read gently')}<div class="ai" style="margin-top:6px"><small>✦ Patterns</small><span id="itx">Looking over your check-ins…</span></div><p class="fine">Observations, not diagnoses. If something feels heavy for more than a couple of weeks, consider talking to someone you trust or a professional.</p>`);
+   const rows=S.moods.filter(x=>x.ts>Date.now()-30*864e5).slice(0,90).map(x=>`${fmtDate(x.ts)} ${fmtTime(x.ts)}: ${MOODS[x.mood-1].n}${x.energy?', energy '+x.energy:''}${x.sleep?', sleep '+x.sleep:''}${x.tags&&x.tags.length?', '+x.tags.join('/'):''}${x.note?' — '+x.note.slice(0,100):''}`).join('\n');
+   try{
+     const txt=await ai('Here are this person’s mood check-ins from the last 30 days:\n'+rows+'\n\nIn under 150 words, point out 2–3 patterns you can actually see in this data (times of day, days of the week, sleep, tags, trends). Be specific, hedge honestly where data is thin, end with one kind, practical suggestion. No diagnoses.',x=>{const e=$('#itx');if(e)e.textContent=x});
+     const e=$('#itx');if(e)e.textContent=txt;
+   }catch(err){const e=$('#itx');if(e)e.textContent=aiErr(err)}
+   t.disabled=false;
+ },
+ /* wall */
+ wallNew:wallSheet,
+ wkind(t){wallKind(t.dataset.k)},
+ async saveWall(){
+   const text=($('#wtext')&&$('#wtext').value.trim())||'';
+   if(wKind==='image'&&!wImg){toast('Choose an image first');return}
+   if(wKind!=='image'&&!text){toast('Add some words first');return}
+   const c=$('#wsw .on');
+   const item={id:uid(),ts:Date.now(),kind:wKind,text,author:wKind==='quote'&&$('#wauth')?$('#wauth').value.trim():'',color:c?+c.dataset.v:0,img:wKind==='image'?wImg:''};
+   closeSheet();await put('wall',item);toast('Pinned');
+ },
+ wallOpen(t){
+   const w=S.wall.find(x=>x.id===t.dataset.id);if(!w)return;
+   sheet(`${head('')}${wallCard(w).replace('data-act="wallOpen"','data-act="noop"')}<div class="row" style="margin-top:16px"><button class="btn danger" style="flex:1" data-act="delWall" data-id="${esc(w.id)}">Remove from wall</button></div>`);
+ },
+ async delWall(t){
+   if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Tap again to remove';return}
+   closeSheet();await del('wall',t.dataset.id);toast('Removed');
+ },
+ /* wins */
+ winNew(){winSheet()},
+ winEdit(t){winSheet(t.dataset.id)},
+ async saveWin(t){
+   const text=$('#wintext').value.trim();if(!text){toast('Write the win first');return}
+   const old=t.dataset.id?S.wins.find(x=>x.id===t.dataset.id):null;const c=$('#wc .on');
+   const item=Object.assign({},old||{},{id:old?old.id:uid(),ts:old?old.ts:Date.now(),text,cat:c?c.dataset.v:'me',star:old?!!old.star:false});
+   closeSheet();await put('wins',item);toast(old?'Saved':'Added. Nice.');
+ },
+ async winStar(t){const w=S.wins.find(x=>x.id===t.dataset.id);if(w){await put('wins',Object.assign({},w,{star:!w.star}));toast(w.star?'Pinned for hard days':'Unpinned')}},
+ async delWin(t){closeSheet();await del('wins',t.dataset.id);toast('Deleted')},
+ /* settings */
+ settings:settingsSheet,
+ exportData,
+ dismissTip(){try{localStorage.setItem('haven.tip','1')}catch(_){ }render()},
+ wipe(t){if(t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Tap again to erase everything';return}wipeData()},
+ /* breathing */
+ bsel(t){bSel=t.dataset.id;document.querySelectorAll('#bpick button').forEach(b=>b.classList.toggle('on',b.dataset.id===bSel))},
+ bdur(t){bMin=+t.dataset.m;document.querySelectorAll('#bdur .chip').forEach(b=>b.classList.toggle('on',+b.dataset.m===bMin))},
+ bstart:startBreath,
+ bend(){finishBreath(false)}
+};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const f=ACT[t.dataset.act];if(f){e.preventDefault();f(t,e)}});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.dataset.change==='cctx'){chat.ctx=t.checked;return}
+  if(t.dataset.change==='import'&&t.files&&t.files[0]){await importData(t.files[0]);t.value='';return}
+  if(t.dataset.change==='wfile'&&t.files&&t.files[0]){
+    try{
+      const url=URL.createObjectURL(t.files[0]);
+      const img=new Image();await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url});
+      const r=Math.min(1,720/Math.max(img.width,img.height)),c=document.createElement('canvas');
+      c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      let out=c.toDataURL('image/jpeg',.72);if(out.length>170000)out=c.toDataURL('image/jpeg',.5);
+      wImg=out;$('#wprev').innerHTML=`<img class="imgprev" src="${out}" alt="Preview">`;
+    }catch(err){wImg='';toast('Couldn’t read that image. Try a JPEG or PNG.')}
+  }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#overlay').firstChild)closeOverlay();else if($('#sheet').classList.contains('open'))closeSheet()}});
+
+initCaps();render();initStore();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
