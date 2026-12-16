@@ -895,6 +895,7 @@ function twRender(){
     body=remind+head3('What backs this thought up, and what goes against it?')+`<p class="sub">Stick to what you could prove: facts and events, not feelings.</p>
     <p class="lbl" style="margin-top:12px">Evidence for</p><textarea id="tw_for" rows="3">${esc(d.forEv)}</textarea>
     <p class="lbl">Evidence against</p><textarea id="tw_against" rows="3">${esc(d.againstEv)}</textarea>
+    ${SAMPLE?`<div style="margin-top:10px"><button class="btn soft sm" data-act="twCoachEv">\u2726 Suggest evidence against</button></div>`:''}
     ${pool.length?`<button class="btn soft sm" data-act="twWins" style="margin-top:10px">Pull from my wins</button><div id="tw_wins" class="chips" hidden style="margin-top:10px">${pool.map(w=>`<button class="chip" data-act="twWin" data-id="${esc(w.id)}">${esc(w.text.length>70?w.text.slice(0,68)+'\u2026':w.text)}</button>`).join('')}</div>`:''}`;
   }else if(s<=8){
     const q=TQ[s-2];
@@ -906,9 +907,33 @@ function twRender(){
     <p class="lbl">How much do I believe the original thought now? <b id="tw_av">${a}%</b> <span style="text-transform:none;letter-spacing:0;font-weight:400">(was ${d.before}%)</span></p>
     <input type="range" min="0" max="100" step="5" id="tw_after" data-rv="tw_av" value="${a}">`;
   }
-  $('#tw').innerHTML=`<div class="sh-h"><button class="btn ghost sm" data-act="twClose">Close</button><span class="sub">Step ${s+1} of 10</span></div><div class="prog"><i style="width:${(s+1)*10}%"></i></div>${body}
+  const coach=SAMPLE&&(s===1||s===9)?`<div id="tw_ai" style="margin-top:12px"></div>${s===9?`<div style="margin-top:10px"><button class="btn soft sm" data-act="twCoachBal">\u2726 Help me word it</button></div>`:''}<p class="fine">The coach is optional. It sends this thought and what you\u2019ve written so far to OpenAI, only when you tap it. Nothing is filled in for you.</p>`:'';
+  $('#tw').innerHTML=`<div class="sh-h"><button class="btn ghost sm" data-act="twClose">Close</button><span class="sub">Step ${s+1} of 10</span></div><div class="prog"><i style="width:${(s+1)*10}%"></i></div>${body}${coach}
   <div class="foot">${s>0?'<button class="btn ghost" data-act="twBack">Back</button>':''}<button class="btn" style="flex:1" data-act="twNext">${s===9?'Save':'Next'}</button></div>`;
   const sh=document.querySelector('#sheet .sheet');if(sh)sh.scrollTop=0;
+}
+let twAiText='';
+function twWinsText(){return [...S.wins.filter(w=>w.star),...S.wins.filter(w=>!w.star)].slice(0,8).map(w=>'- '+w.text.slice(0,160)).join('\n')}
+function twShowAi(txt,to,label){
+  twAiText=txt;const box=$('#tw_ai');if(!box)return;
+  box.innerHTML=`<div class="ai"><small>\u2726 ${label==='draft'?'A draft to edit':'Something to consider'}</small><span class="pre">${esc(txt)}</span></div><div style="margin-top:8px"><button class="btn ghost sm" data-act="twUseAi" data-to="${to}">${label==='draft'?'Use as my draft':'Add to my answer'}</button></div>`;
+}
+async function twCoach(t,kind){
+  twRead();const d=TW.d,box=$('#tw_ai');if(!box)return;
+  t.disabled=true;box.innerHTML='<div class="ai"><small>\u2726 Coach</small><span>Thinking\u2026</span></div>';
+  const head='The thought they want to question: "'+d.thought+'"\n'+(d.situation?'What was going on: '+d.situation+'\n':'')+'How much they believe it: '+d.before+'%\n';
+  let prompt;
+  if(kind==='ev'){
+    prompt=head+(d.forEv?'Evidence they give for it:\n'+d.forEv+'\n':'')+(d.againstEv?'Evidence against they have already written:\n'+d.againstEv+'\n':'')+(twWinsText()?'\nThings they are genuinely proud of (their own words):\n'+twWinsText()+'\n':'')+'\nIn under 110 words, point out 2 or 3 pieces of evidence AGAINST this thought, using only the real details above and, where it truly fits, their wins. Do not invent facts about their life. Do not dismiss the feelings or the evidence for the thought. If there is too little to go on, say so and ask one question instead. Plain sentences, no lists, speak to them as "you".';
+  }else{
+    const qa=TQ.map((q,i)=>d.qa[i]?q.t+'\n'+d.qa[i]:'').filter(Boolean).join('\n\n');
+    prompt=head+(d.forEv?'Evidence for:\n'+d.forEv+'\n':'')+(d.againstEv?'Evidence against:\n'+d.againstEv+'\n':'')+(qa?'\nTheir answers to some questions:\n'+qa+'\n':'')+'\nDraft a balanced, accurate rewrite of the thought in one to three sentences, in the first person ("I..."), in their own voice, using only what they wrote. Keep what is true in the original thought, do not overclaim or cheer them up, and prefer specifics over big words like always or never. Output only the rewrite.';
+  }
+  try{
+    const txt=await ai(prompt);
+    twShowAi(txt.replace(/^["\u201c]|["\u201d]$/g,''),kind==='ev'?'tw_against':'tw_bal',kind==='ev'?'idea':'draft');
+  }catch(e){box.innerHTML='<div class="ai"><small>\u2726 Coach</small><span>'+esc(aiErr(e))+'</span></div>'}
+  t.disabled=false;
 }
 async function twFinish(){
   const d=TW.d;if(d.after==null)d.after=d.before;
@@ -1065,6 +1090,13 @@ const ACT={
    twRead();const d=TW.d;
    if((d.thought||d.forEv||d.againstEv||d.balanced||d.qa.some(Boolean))&&t.dataset.armed!=='1'){t.dataset.armed='1';t.textContent='Tap again to discard';return}
    TW=null;closeSheet();
+ },
+ twCoachEv(t){twCoach(t,'ev')},
+ twCoachBal(t){twCoach(t,'bal')},
+ twUseAi(t){
+   const ta=$('#'+t.dataset.to);if(!ta||!twAiText)return;
+   ta.value=ta.value.trim()?ta.value.replace(/\s+$/,'')+'\n'+twAiText:twAiText;
+   ta.focus();toast('Added. Edit it so it sounds like you.');
  },
  twWins(){const e=$('#tw_wins');if(e)e.hidden=!e.hidden},
  twWin(t){const w=S.wins.find(x=>x.id===t.dataset.id),ta=$('#tw_against');if(!w||!ta)return;ta.value+=(ta.value&&!ta.value.endsWith('\n')?'\n':'')+'\u2022 '+w.text},
